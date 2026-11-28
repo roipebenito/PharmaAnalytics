@@ -268,16 +268,16 @@ function shell(active, body) {
     <div class="userbox">
       <div class="user-row"><div class="avatar">${initials(S.user)}</div><div class="user-meta"><b>${esc(S.user)}</b><span>${roleLabel(S.role)}</span><small>${esc(S.email)}</small></div></div>
       ${getDataMode() === 'mine'
-        ? `<button class="signout switch-data" data-act="startdemo">${icon('layers')} Open demo data</button>`
-        : `<button class="signout switch-data" data-act="mydata">${icon('store')} Back to my data</button>`}
-      <button class="signout" data-act="changepw">${icon('key')} Change password</button>
-      <button class="signout" data-act="out">${icon('logout')} Sign out</button>
+        ? `<button class="signout switch-data" data-act="startdemo" title="Open demo data" aria-label="Open demo data">${icon('layers')} Open demo data</button>`
+        : `<button class="signout switch-data" data-act="mydata" title="Back to my data" aria-label="Back to my data">${icon('store')} Back to my data</button>`}
+      <button class="signout" data-act="changepw" title="Change password" aria-label="Change password">${icon('key')} Change password</button>
+      <button class="signout" data-act="out" title="Sign out" aria-label="Sign out">${icon('logout')} Sign out</button>
     </div>
   </aside>
   <main>
     <div class="topbar">
       <div class="crumb"><span class="crumb-dot"></span><span>Main branch</span><span class="sep">/</span><b>${esc(title)}</b></div>
-      <div class="top-actions"><span class="live-dot"></span><span class="pill role ${creator ? 'gold' : ''}">${roleLabel(S.role)}</span></div>
+      <div class="top-actions"><span class="pill api ${typeof isApiOnline === 'function' && isApiOnline() ? 'on' : ''}" title="${typeof isApiOnline === 'function' && isApiOnline() ? 'Saved to the Node/Express API' : 'Offline — saved in this browser only'}">${typeof isApiOnline === 'function' && isApiOnline() ? 'API online' : 'Local only'}</span><span class="live-dot"></span><span class="pill role ${creator ? 'gold' : ''}">${roleLabel(S.role)}</span></div>
     </div>
     ${body}
   </main></div>`;

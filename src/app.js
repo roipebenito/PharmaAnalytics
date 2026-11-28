@@ -77,8 +77,10 @@ document.addEventListener('click', async e => {
         chosen = savedAccounts.find(x => x.role === wanted)
           || savedAccounts.find(x => x.role === 'creator')
           || savedAccounts[0];
-        if (chosen) signIn(chosen);
       }
+      /* A restored session still needs signIn(): it sets the role, view and
+         workspace state instead of leaving us on the choice screen. */
+      if (chosen) signIn(chosen);
       render();
       const noun = data ? 'opened' : 'created';
       toast(`Demo workspace ${noun} as ${chosen ? roleLabel(chosen.role) : 'owner'} — your own data is untouched`);
@@ -533,9 +535,14 @@ document.addEventListener('mousemove', e => {
 /* ============================================================
    Boot
    ============================================================ */
-(function boot() {
+(async function boot() {
   /* Open on the choice screen only. The choice handler loads the selected
-     workspace from its own store — neither workspace is changed by opening. */
+     workspace from its own store — neither workspace is changed by opening.
+     First, copy both workspaces from the Express API into the local cache so
+     "My data / Demo data" reflects the server, even when opened from file://. */
+  if (typeof prefetchWorkspaces === 'function') {
+    try { await prefetchWorkspaces(); } catch { /* the local cache still works */ }
+  }
   S.view = 'start';
   render();
 })();

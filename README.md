@@ -1,9 +1,12 @@
-# PharmaAnalytics — HTML / CSS / JavaScript
+# PharmaAnalytics — HTML / CSS / JavaScript + Node / Express API
 
-A pharmacy management app built with **plain HTML, CSS and JavaScript**.
-No PHP, no server, no install. All data is saved in the browser's own local
-store — **`localStorage`** (the app's "localdb"). Everything stays on this
-computer; nothing is sent anywhere.
+A pharmacy management app built with **plain HTML, CSS and JavaScript**, now
+served by a **hexagonal Node.js / Express backend**. The database sits behind a
+port with three swappable adapters: a local JSON file (default), PostgreSQL or
+MySQL/MariaDB.
+The browser keeps an offline `localStorage` cache. Everything stays on this
+computer; nothing is sent anywhere. See **[API.md](API.md)** for the backend,
+architecture, endpoints and setup.
 
 Currency: **Philippine peso (₱)**.
 
@@ -48,9 +51,31 @@ analytics ranges and day/month/year reporting.             │   │
               js/app.js — composition root / bootstrap
 ```
 
+### Node / Express backend (hexagonal)
+
+`server/` adds a fourth piece outside the onion: Express hosts the same pages
+and exposes the API. Its inside is also layered — **domain → application →
+port → adapter** — so the database is replaceable without touching routes or
+rules. The browser's data layer (`src/data/data.js`) is the only front-end file
+that talks to it (`GET`/`PUT`/`DELETE` under `/api/`). See **[API.md](API.md)**.
+
+```
+Browser ── /api/... ──► inbound HTTP adapter ──► application use cases
+                                                   │
+                                             outbound port
+                                              ┌───────┼───────┐
+                                       JSON file  Postgres  MySQL
+                                       adapter    adapter   adapter
+localStorage cache ◄── state + session ─────────┘
+```
+
+Switch databases with one environment variable: `DATABASE_URL=postgres://...`
+or `DATABASE_URL=mysql://...`; without it JSON is used. Existing JSON data is
+copied into the chosen database on first run.
+
 - **Layer 3 — data & integration** (`src/data/data.js`): the only code that
-  reads/writes localStorage (the "localdb"), restores the session, builds CSV
-  files and writes PDF bytes. It knows nothing about HTML.
+  reads/writes the API and localStorage (the offline "localdb"), restores the
+  session, builds CSV files and writes PDF bytes. It knows nothing about HTML.
 - **Layer 2 — application / domain** (`src/business/business.js`): the rules of
   the pharmacy. It owns the application state `S`, the owner roster, email and
   role rules, permissions, all use cases (`doSale`, `doRequestStock`,
@@ -66,20 +91,37 @@ analytics ranges and day/month/year reporting.             │   │
 
 ## Run it
 
-**Easiest:** double-click `index.html`.
-
-Because the store is just `localStorage`, it works from `file://` as well as
-from a web server. If you prefer a local web server, run any static server in
-this folder, for example:
+**Recommended (with the backend):**
 
 ```
-php -S 127.0.0.1:8080 -t .
+npm.cmd install
+npm.cmd start
 ```
 
-then open http://127.0.0.1:8080/ in your browser.
+Then open **http://localhost:3000/**. The top bar shows **API online** when the
+backend is connected. Node.js 22 is installed on this machine; use `npm.cmd`
+because PowerShell blocks the `npm.ps1` launcher. To use PostgreSQL, run
+`npm.cmd run pg:setup` once, then set `$env:DATABASE_URL` as it prints. For
+MySQL/MariaDB set `$env:DATABASE_URL = "mysql://root@127.0.0.1:3307/pharmaanalytics"`
+and start with `npm.cmd start`. See
+[API.md](API.md#3-choosing-a-database-adapter).
 
-(You can also use any static server you already have — Python, VS Code Live
-Server, XAMPP/Apache, etc.)
+**Without the backend:** double-click `index.html`. The app still works from
+`file://` using only the browser cache (the badge shows **Local only**), and it
+uploads that data the next time you open it through `http://localhost:3000/`.
+
+Any other static server also works (`php -S 127.0.0.1:8080 -t .`, VS Code Live
+Server, XAMPP/Apache, etc.), but only the Node server provides the API.
+
+### On iPhone and Android
+
+The dashboard is responsive: on phones the sidebar becomes a compact sticky bar
+with one horizontally scrollable navigation row, icon-only account actions,
+two-column stat cards, scrollable tables and 16px form fields (no iOS zoom).
+The page respects the notch/home-bar safe areas and adapts immediately when the
+phone rotates between portrait and landscape. Use the same
+`http://<computer-ip>:3000/` address on the phone; the API must be reachable
+from that device for the **API online** badge to appear.
 
 ---
 
@@ -324,11 +366,16 @@ or deletes the other.
 
 | What | Where |
 | --- | --- |
-| My data — products, sales, requests, accounts, receipts, counters | `localStorage` key `pharma_state` — the whole workspace as one JSON value |
-| My data — signed-in user | `localStorage` key `pharma_user` |
-| Demo data — same records, separate sample workspace | `localStorage` key `pharma_demo_state` |
-| Demo data — signed-in user | `localStorage` key `pharma_demo_user` |
+| Shared source of truth — both workspaces | JSON: `server/data/pharma.json`. PostgreSQL: `public.workspaces` (JSONB). MySQL: `workspaces` (JSON) |
+| My data — offline/browser cache | `localStorage` key `pharma_state` — the whole workspace as one JSON value |
+| My data — cached signed-in user | `localStorage` key `pharma_user` |
+| Demo data — offline/browser cache | `localStorage` key `pharma_demo_state` |
+| Demo data — cached signed-in user | `localStorage` key `pharma_demo_user` |
 | Fallback when localStorage is blocked | `sessionStorage` with the same keys (lasts until the tab closes) |
+
+The server wins when both copies exist. If the backend is offline, the browser
+cache is used and uploaded again on the next connection. To reset one workspace
+on the server: `DELETE /api/workspaces/mine?confirm=yes`.
 
 You can see it in the browser: **F12 → Application → Local Storage → the page
 URL**. The values are plain JSON, so the "database" is easy to inspect, copy
@@ -382,6 +429,17 @@ pharma-html/
   src/business/business.js    middle layer: rules, state, use cases, reports
   src/presentation/presentation.js  outer layer: pages, shell, cards, modals, receipts
   src/app.js                  composition root: events and boot
+  server/server.js            Node process entry + graceful shutdown
+  server/app.js               hexagonal composition root
+  server/domain/              pure rules, reporting, errors, repository port
+  server/application/         use cases (work through the port)
+  server/adapters/inbound/    Express REST router
+  server/adapters/outbound/   JSON file + PostgreSQL + MySQL repositories
+  server/infrastructure/      config + adapter factory/migration
+  server/tests/               hexagonal use-case + adapter contract tests
+  server/data/pharma.json     JSON adapter store (created at runtime)
+  package.json                express + pg + mysql2 dependencies, npm scripts
+  API.md                      backend guide, hexagonal design, endpoints
   assets/meds/*.svg           medicine images (7 built-in illustrations)
   README.md                   this file
 ```
@@ -412,6 +470,9 @@ change each other's passwords, and change only their own from the sidebar.
 Passwords are stored in this
 browser's database in plain form so the app can work with no server, and an
 owner can deliberately reveal admin and staff passwords on the Accounts page.
-This is fine for a local demo or school project, but it is **not production-grade
-security**. Do not reuse important passwords, and do not use this build for real
-patient or financial data without adding a proper backend with hashed passwords.
+With the Node backend, the same JSON (including passwords) is also stored in
+`server/data/pharma.json` or in the PostgreSQL/MySQL `workspaces` table;
+permissions are still checked in the browser, not by the API. This is fine for a local demo or school project, but it is **not
+production-grade security**. Do not reuse important passwords, and do not use
+this build for real patient or financial data without adding hashed passwords,
+token-based login and server-side role checks.

@@ -22,30 +22,33 @@ const fmtDate = ts => new Date(ts).toLocaleDateString('en-PH', {month: 'short', 
 const fmtTime = ts => { const d = new Date(ts); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 const relTime = ts => dayKey(ts) === dayKey(Date.now()) ? 'Today, ' + fmtTime(ts) : fmtDate(ts) + ', ' + fmtTime(ts);
 
-/* ---------- storage: browser localStorage ("localdb") ----------
-   Two independent workspaces live side by side: "my data" and "demo data".
-   Each has its own state key and session key, so choosing one never touches
-   the other. sessionStorage is only a fallback for browsers that block
-   localStorage (some file:// privacy modes). */
+/* ---------- storage: Express API + browser localStorage cache ----------
+   The Node/Express server at /api owns the shared copy of each workspace.
+   The browser keeps a local cache so the app still works from file:// or when
+   the server is down, then pushes that cache up on the next connection.
+   Two independent workspaces ("mine" and "demo") stay side by side in both.
+   sessionStorage is the fallback for browsers that block localStorage. */
 const LS_STATE = 'pharma_state';
 const LS_SESSION = 'pharma_user';
 const LS_DEMO_STATE = 'pharma_demo_state';
 const LS_DEMO_SESSION = 'pharma_demo_user';
 let dataMode = 'mine';
 
-const stateKey = () => dataMode === 'demo' ? LS_DEMO_STATE : LS_STATE;
-const sessionKey = () => dataMode === 'demo' ? LS_DEMO_SESSION : LS_SESSION;
+const stateKeyFor = mode => mode === 'demo' ? LS_DEMO_STATE : LS_STATE;
+const sessionKeyFor = mode => mode === 'demo' ? LS_DEMO_SESSION : LS_SESSION;
+const stateKey = () => stateKeyFor(dataMode);
+const sessionKey = () => sessionKeyFor(dataMode);
 function setDataMode(mode) { dataMode = mode === 'demo' ? 'demo' : 'mine'; }
 function getDataMode() { return dataMode; }
 
 /* Read a workspace without switching to it — used by the choice screen. */
 function peekData(mode) {
-  const raw = lsGet(mode === 'demo' ? LS_DEMO_STATE : LS_STATE);
+  const raw = lsGet(stateKeyFor(mode));
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
 function peekSession(mode) {
-  const raw = lsGet(mode === 'demo' ? LS_DEMO_SESSION : LS_SESSION);
+  const raw = lsGet(sessionKeyFor(mode));
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
@@ -59,6 +62,94 @@ function lsSet(key, value) {
 function lsRemove(key) {
   try { localStorage.removeItem(key); } catch { /* ignore */ }
   try { sessionStorage.removeItem(key); } catch { /* ignore */ }
+}
+
+/* ---------- API client ---------- */
+/* Same-origin by default because Express serves index.html. Override with a
+   global PHARMA_API_BASE before loading this script if the API lives elsewhere. */
+const API_BASE = (typeof PHARMA_API_BASE === 'string' && PHARMA_API_BASE)
+  ? PHARMA_API_BASE.replace(/\/$/, '') : '/api';
+const API_TIMEOUT_MS = 3000;
+let apiOnline = false;
+let apiChecked = false;
+let apiCheckInFlight = null;
+let syncNeeded = false;
+
+async function apiFetch(route, options = {}) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), API_TIMEOUT_MS) : null;
+  try {
+    const res = await fetch(API_BASE + route, {
+      ...options,
+      ...(controller ? {signal: controller.signal} : {}),
+      headers: {'Content-Type': 'application/json', ...(options.headers || {})}
+    });
+    if (!res.ok) throw new Error('API returned ' + res.status);
+    return await res.json();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/* Push the browser's cached workspaces up after a failed/offline period. */
+async function syncLocalToApi() {
+  for (const mode of ['mine', 'demo']) {
+    try {
+      const raw = lsGet(stateKeyFor(mode));
+      if (raw) {
+        const state = JSON.parse(raw);
+        await apiFetch(`/workspaces/${mode}/state`, {method: 'PUT', body: JSON.stringify({state})});
+      }
+      const userRaw = lsGet(sessionKeyFor(mode));
+      if (userRaw) {
+        await apiFetch(`/workspaces/${mode}/session`, {
+          method: 'PUT', body: JSON.stringify({session: JSON.parse(userRaw)})
+        });
+      } else {
+        await apiFetch(`/workspaces/${mode}/session`, {method: 'DELETE'});
+      }
+    } catch { /* keep the cache; try again on the next save */ }
+  }
+  syncNeeded = false;
+}
+
+/* One health check decides whether this session talks to the API or stays local. */
+function checkApi() {
+  if (apiChecked) return Promise.resolve(apiOnline);
+  if (apiCheckInFlight) return apiCheckInFlight;
+  apiCheckInFlight = apiFetch('/health')
+    .then(async health => {
+      apiOnline = !!(health && health.ok);
+      apiChecked = true;
+      if (apiOnline && syncNeeded) await syncLocalToApi();
+      return apiOnline;
+    })
+    .catch(() => { apiOnline = false; apiChecked = true; return false; })
+    .finally(() => { apiCheckInFlight = null; });
+  return apiCheckInFlight;
+}
+
+function isApiOnline() { return apiOnline; }
+function apiStatus() { return {online: apiOnline, checked: apiChecked, base: API_BASE}; }
+
+/* Fill both local caches from the server before the choice screen renders,
+   without changing the selected dataMode. */
+async function prefetchWorkspaces() {
+  if (!(await checkApi())) return;
+  await Promise.all(['mine', 'demo'].map(async mode => {
+    try {
+      const [remoteState, remoteSession] = await Promise.all([
+        apiFetch(`/workspaces/${mode}/state`),
+        apiFetch(`/workspaces/${mode}/session`)
+      ]);
+      if (remoteState && remoteState.state && typeof remoteState.state === 'object') {
+        lsSet(stateKeyFor(mode), JSON.stringify(remoteState.state));
+      }
+      if (remoteSession && remoteSession.session && typeof remoteSession.session === 'object') {
+        lsSet(sessionKeyFor(mode), JSON.stringify(remoteSession.session));
+      }
+    } catch { /* this workspace keeps its cached copy */ }
+  }));
 }
 
 /* Older builds kept state in IndexedDB. Move it across once so switching to
@@ -84,16 +175,61 @@ async function migrateLegacyIDB() {
   try { indexedDB.deleteDatabase('pharma_analytics'); } catch { /* ignore */ }
 }
 
+/* Bring the signed-in user for this workspace into the local cache. If the
+   server has none but this browser does, adopt the browser session instead. */
+async function hydrateSession(mode) {
+  try {
+    const remote = await apiFetch(`/workspaces/${mode}/session`);
+    if (remote && remote.session && typeof remote.session === 'object') {
+      lsSet(sessionKeyFor(mode), JSON.stringify(remote.session));
+    } else {
+      const local = lsGet(sessionKeyFor(mode));
+      if (local) {
+        await apiFetch(`/workspaces/${mode}/session`, {
+          method: 'PUT', body: JSON.stringify({session: JSON.parse(local)})
+        });
+      }
+    }
+  } catch { /* local session stays as-is */ }
+}
+
 async function loadState(mode) {
   if (mode) setDataMode(mode);
-  if (dataMode === 'mine') await migrateLegacyIDB();
+  const ws = dataMode;
+  if (await checkApi()) {
+    try {
+      const remote = await apiFetch(`/workspaces/${ws}/state`);
+      if (remote && remote.state && typeof remote.state === 'object') {
+        /* The server wins: one shared source of truth for every browser. */
+        lsSet(stateKey(), JSON.stringify(remote.state));
+      } else if (ws === 'mine') {
+        /* First run: lift existing browser data into the new backend. */
+        await migrateLegacyIDB();
+        const local = lsGet(stateKey());
+        if (local) {
+          await apiFetch(`/workspaces/${ws}/state`, {
+            method: 'PUT', body: JSON.stringify({state: JSON.parse(local)})
+          });
+        }
+      }
+      await hydrateSession(ws);
+    } catch { /* fall back to the cached copy below */ }
+  } else if (ws === 'mine') {
+    await migrateLegacyIDB();
+  }
   const raw = lsGet(stateKey());
-  if (!raw) return null;
-  try { return JSON.parse(raw); } catch { return null; }
+  return raw ? JSON.parse(raw) : null;
 }
 
 async function saveState(snapshot) {
+  /* Cache first: a sale is never lost just because the API is unreachable. */
   lsSet(stateKey(), JSON.stringify(snapshot));
+  if (!apiOnline) { syncNeeded = true; return; }
+  try {
+    await apiFetch(`/workspaces/${dataMode}/state`, {
+      method: 'PUT', body: JSON.stringify({state: snapshot})
+    });
+  } catch { syncNeeded = true; }
 }
 
 function loadSession() {
@@ -101,8 +237,21 @@ function loadSession() {
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
-const saveSession = user => lsSet(sessionKey(), JSON.stringify(user));
-const clearSession = () => lsRemove(sessionKey());
+const saveSession = user => {
+  lsSet(sessionKey(), JSON.stringify(user));
+  if (apiOnline) {
+    apiFetch(`/workspaces/${dataMode}/session`, {
+      method: 'PUT', body: JSON.stringify({session: user})
+    }).catch(() => { syncNeeded = true; });
+  } else syncNeeded = true;
+};
+const clearSession = () => {
+  lsRemove(sessionKey());
+  if (apiOnline) {
+    apiFetch(`/workspaces/${dataMode}/session`, {method: 'DELETE'})
+      .catch(() => { syncNeeded = true; });
+  } else syncNeeded = true;
+};
 
 /* ---------- export adapters ---------- */
 /* Read a chosen product photo into a storable data URL. */

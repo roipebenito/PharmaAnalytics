@@ -274,6 +274,16 @@ button {
     font-weight: 600
 }
 
+.pill.api {
+    background: #eef0f4;
+    color: #697386
+}
+
+.pill.api.on {
+    background: #dcf5ec;
+    color: #16815d
+}
+
 
 /* ---------- inputs ---------- */
 
@@ -2710,6 +2720,244 @@ tbody tr:hover td {
     }
 }
 
+
+/* ---------- phone / tablet polish (portrait + landscape) ---------- */
+/* Placed after the older responsive rules so these win on small screens. */
+@media(max-width:960px) {
+    html,
+    body {
+        max-width: 100%;
+        overflow-x: hidden
+    }
+    body {
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+        padding-bottom: env(safe-area-inset-bottom)
+    }
+    #app {
+        display: block
+    }
+    .sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: auto;
+        max-height: none;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+        padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+        overflow: visible;
+        -webkit-tap-highlight-color: transparent
+    }
+    .brand {
+        flex: none;
+        padding: 0
+    }
+    .brand-logo {
+        width: 104px;
+        max-width: 104px
+    }
+    /* One scrollable row instead of a tall wrapped block. */
+    .nav-list {
+        display: flex;
+        flex-wrap: nowrap;
+        flex: 1;
+        min-width: 0;
+        gap: 4px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x proximity
+    }
+    .nav-list::-webkit-scrollbar {
+        display: none
+    }
+    .nav-label {
+        display: none
+    }
+    .nav {
+        flex: 0 0 auto;
+        width: auto;
+        min-height: 40px;
+        padding: 9px 11px;
+        font-size: 12px;
+        white-space: nowrap;
+        scroll-snap-align: start
+    }
+    .nav .pill {
+        margin-left: 4px
+    }
+    .nav-icon {
+        width: 16px;
+        height: 16px
+    }
+    /* Keep account actions reachable, but icon-only to save vertical space. */
+    .userbox {
+        margin: 0;
+        padding: 0;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 2px
+    }
+    .userbox .user-row,
+    .userbox .user-meta {
+        display: none
+    }
+    .userbox .signout {
+        width: auto;
+        min-width: 40px;
+        min-height: 40px;
+        margin: 0;
+        padding: 8px;
+        justify-content: center;
+        gap: 0;
+        font-size: 0
+    }
+    .userbox .signout .ic {
+        width: 17px;
+        height: 17px;
+        flex: none
+    }
+    main {
+        padding: 0 max(14px, env(safe-area-inset-left))
+            calc(28px + env(safe-area-inset-bottom))
+            max(14px, env(safe-area-inset-right))
+    }
+    .topbar {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 0 10px
+    }
+    .crumb {
+        min-width: 0;
+        flex: 1 1 auto
+    }
+    .crumb > span:not(.crumb-dot) {
+        display: none
+    }
+    .top-actions {
+        flex: 0 0 auto;
+        gap: 6px
+    }
+    .top-actions .pill.api {
+        max-width: 96px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap
+    }
+    .live-dot {
+        display: none
+    }
+    .hero {
+        padding: 20px 18px;
+        border-radius: 18px
+    }
+    .card {
+        padding: 14px
+    }
+    .stat-card {
+        padding: 12px
+    }
+    .stat-top {
+        font-size: 10.5px
+    }
+    .stat-value {
+        font-size: 20px
+    }
+    .table-wrap {
+        width: 100%;
+        -webkit-overflow-scrolling: touch
+    }
+    table {
+        min-width: 520px
+    }
+    .filter-row {
+        flex-wrap: wrap
+    }
+    .filter-row .input-wrap {
+        flex: 1 1 140px
+    }
+    /* 16px stops iOS Safari from zooming when a field is focused. */
+    input,
+    select,
+    textarea {
+        font-size: 16px
+    }
+    .ov {
+        padding: calc(10px + env(safe-area-inset-top)) 10px
+            calc(10px + env(safe-area-inset-bottom))
+    }
+    .modal {
+        padding: 18px;
+        border-radius: 16px;
+        max-height: calc(100dvh - 20px)
+    }
+}
+
+/* Most phones are >=360px: keep two stat columns instead of a long 1-column list. */
+@media(min-width:360px) and (max-width:520px) {
+    .stats,
+    .stats.six {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px
+    }
+    .stat-card {
+        padding: 11px
+    }
+    .stat-icon {
+        width: 28px;
+        height: 28px
+    }
+    .stat-value {
+        font-size: 18px;
+        margin-top: 8px
+    }
+}
+
+/* Rotated phone (landscape, short viewport): compress chrome, keep nav scrollable. */
+@media(max-width:960px) and (orientation:landscape) and (max-height:500px) {
+    .brand {
+        display: none
+    }
+    .sidebar {
+        padding-top: calc(4px + env(safe-area-inset-top));
+        padding-bottom: 4px
+    }
+    .nav {
+        min-height: 34px;
+        padding: 6px 9px;
+        font-size: 11px
+    }
+    .userbox .signout {
+        min-width: 34px;
+        min-height: 34px;
+        padding: 6px
+    }
+    .topbar {
+        padding: 8px 0 6px
+    }
+    .hero {
+        padding: 14px 18px;
+        margin-bottom: 12px
+    }
+    .hero-copy h2 {
+        font-size: 18px
+    }
+    .stats {
+        gap: 8px;
+        margin-bottom: 12px
+    }
+    .stat-card {
+        padding: 9px 12px
+    }
+    .stat-value {
+        margin-top: 6px
+    }
+}
 
 /* ---------- print: receipt only ---------- */
 
