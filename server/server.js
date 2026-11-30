@@ -1,7 +1,7 @@
 'use strict';
 
 const {createApp} = require('./app');
-const {loadConfig} = require('./infrastructure/config');
+const {loadConfig} = require('./config');
 
 (async () => {
   const config = loadConfig();
@@ -9,26 +9,18 @@ const {loadConfig} = require('./infrastructure/config');
 
   const server = app.listen(config.port, config.host, () => {
     console.log('PharmaAnalytics is running');
-    console.log(`  App:     http://localhost:${config.port}/`);
-    console.log(`  API:     http://localhost:${config.port}/api/health`);
-    const labels = {json: 'JSON file', postgres: 'PostgreSQL', mysql: 'MySQL'};
-    console.log(`  Adapter: ${config.adapter} (${labels[config.adapter]})`);
-    if (config.adapter === 'json') {
-      console.log(`  Data:    ${require('./adapters/outbound/jsonFileRepository').DATA_FILE}`);
-    }
+    console.log(`  App:      http://localhost:${config.port}/`);
+    console.log(`  API:      http://localhost:${config.port}/api/health`);
+    console.log(`  Supabase: ${config.url}`);
   });
 
-  const shutdown = () => {
-    server.close(async () => {
-      if (app.locals.repository && app.locals.repository.close) {
-        await app.locals.repository.close();
-      }
-      process.exit(0);
-    });
-  };
+  const shutdown = () => server.close(() => process.exit(0));
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 })().catch(err => {
-  console.error('Could not start server:', err);
+  console.error('Could not start server:', err.message);
+  if (/SUPABASE_/.test(err.message)) {
+    console.error('Copy .env.example to .env, then add your Supabase URL and service role key.');
+  }
   process.exitCode = 1;
 });

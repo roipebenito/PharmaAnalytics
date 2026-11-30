@@ -1,288 +1,281 @@
-# PharmaAnalytics — hexagonal Node.js / Express backend
+# PharmaAnalytics — Express + Supabase backend
 
-The backend now follows **hexagonal architecture** (ports and adapters). The
-application rules sit in the middle; the database is a plug-in adapter. Three
-adapters are included:
+The backend is a plain **Node.js / Express API backed directly by Supabase**.
+There are no ports, adapters or swappable stores: `server/db.js` calls the
+Supabase client, `server/api.js` defines the routes, and `server/reports.js`
+calculates reports.
 
-- **JSON file** (default, zero setup) — `server/data/pharma.json`
-- **PostgreSQL** — `DATABASE_URL=postgres://...`
-- **MySQL / MariaDB** — `DATABASE_URL=mysql://...`
-
-The browser is unchanged: it still calls the same `/api/...` URLs, and the
-top bar shows **API online** whenever Express answers.
+The browser still calls the same `/api/...` URLs and keeps an offline
+`localStorage` cache. The top bar shows **API online** only when Express and
+Supabase are both reachable.
 
 ---
 
-## 1. Install & run
+## 1. Set up Supabase
 
-Node.js 22 and the npm packages are already installed on this machine.
+1. Create a project at <https://supabase.com/dashboard>.
+2. Open **SQL Editor** in that project and run [`supabase/schema.sql`](supabase/schema.sql):
+   ```sql
+   create table if not exists public.workspaces (
+     name text primary key,
+     state jsonb,
+     session jsonb,
+     state_updated_at text,
+     session_updated_at text
+   );
+   grant usage on schema public to service_role;
+   grant select, insert, update, delete on public.workspaces to service_role;
+   alter table public.workspaces enable row level security;
+   ```
+   The `grant` lines are required. Without them a valid `service_role` key still
+   gets `permission denied for table workspaces`.
+3. Copy `.env.example` to `.env` and fill in your project values:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   ```dotenv
+   SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=YOUR-SERVICE-ROLE-KEY
+   PORT=3000
+   ```
+   Find both values in **Project Settings → API**. Keep the service role key on
+   the server only; never put it in browser code.
 
-```powershell
-cd "C:\Users\MSI\Desktop\PharmaAnalytics FINAL"
-npm.cmd start
-```
-
-Open **http://localhost:3000/**.
+4. Start the app:
+   ```powershell
+   cd "C:\Users\MSI\Desktop\PharmaAnalytics FINAL"
+   npm.cmd install
+   npm.cmd start
+   ```
+   Open **http://localhost:3000/**.
 
 | Command | What it does |
 | --- | --- |
-| `npm.cmd start` | Start the API + web app (JSON adapter by default) |
-| `npm.cmd run dev` | Start with auto-restart on server-file changes |
-| `npm.cmd run check` | Syntax-check every server file |
-| `npm.cmd test` | Run the architecture/use-case tests |
+| `npm.cmd start` | Start the Express API + web app |
+| `npm.cmd run dev` | Same, with auto-restart when server files change |
+| `npm.cmd run db:check` | Verify URL, key, table grants and visible workspaces |
+| `npm.cmd run migrate` | Copy the old `server/data/pharma.json` workspaces into Supabase |
+| `npm.cmd run check` | Syntax-check the server files |
+| `npm.cmd test` | Run the Supabase-layer tests with a fake client |
 
-If a new terminal cannot find `npm`, use `npm.cmd` (PowerShell's execution
-policy blocks `npm.ps1` here), or open a fresh terminal after the winget install.
-
----
-
-## 2. Hexagonal structure
-
-```
-                 ┌──────────────────────────────────────┐
-   HTTP request  │  INBOUND ADAPTER                     │
-   (browser) ───►│  server/adapters/inbound/httpApi.js  │
-                 └───────────────┬──────────────────────┘
-                                 ▼
-                 ┌──────────────────────────────────────┐
-                 │  APPLICATION — use cases             │
-                 │  server/application/workspaceService │
-                 └───────────────┬──────────────────────┘
-                                 ▼
-                 ┌──────────────────────────────────────┐
-                 │  OUTBOUND PORT — the contract        │
-                 │  domain/ports/workspaceRepositoryPort│
-                 └───────────────┬──────────────────────┘
-                     ┌───────────────┼───────────────┐
-                 ▼               ▼               ▼
-     ┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐
-     │ JSON ADAPTER      │ │ POSTGRES ADAPTER  │ │ MYSQL ADAPTER     │
-     │ jsonFileRepo.js   │ │ postgresRepo.js   │ │ mysqlRepo.js      │
-     └───────────────────┘ └───────────────────┘ └───────────────────┘
-
-   server/domain/       pure rules (workspace, reporting, errors)
-   server/infrastructure/ config + factory that chooses the adapter
-   server/app.js        composition root: wires everything together
-```
-
-### Why this is "hexagonal"
-
-The **domain** and **application** layers know nothing about Express, SQL,
-files or `pg`. They call a **port** (an interface describing "save state",
-"read session", etc.). Each database is an **adapter** implementing that port.
-Switching databases means changing one environment variable — no changes to
-routes, rules or the browser.
-
-### File map
-
-```
-server/server.js                       process entry + graceful shutdown
-server/app.js                          composition root
-server/domain/workspace.js             pure workspace rules
-server/domain/reporting.js             pure report calculations
-server/domain/errors.js                status-carrying domain errors
-server/domain/ports/workspaceRepositoryPort.js   the database contract
-server/application/workspaceService.js           use cases
-server/adapters/inbound/httpApi.js     Express REST router
-server/adapters/outbound/jsonFileRepository.js   JSON implementation
-server/adapters/outbound/postgresRepository.js   PostgreSQL implementation
-server/adapters/outbound/mysqlRepository.js      MySQL / MariaDB implementation
-server/infrastructure/config.js        environment configuration
-server/infrastructure/repositoryFactory.js       adapter selection + migration
-server/tests/hexagonal.test.js         tests using a fake repository
-server/tests/postgresAdapter.test.js   PostgreSQL port-contract tests
-server/tests/mysqlAdapter.test.js      MySQL port-contract tests
-```
+Use `npm.cmd`, not `npm.ps1` — PowerShell blocks the `npm.ps1` launcher here.
 
 ---
 
-## 3. Choosing a database adapter
+## 2. Configuration
 
-Configuration comes only from environment variables (see
-`server/infrastructure/config.js`):
-
-| Variable | Default | Meaning |
+| Variable | Required | Meaning |
 | --- | --- | --- |
-| `DB_ADAPTER` | auto | `json`, `postgres` or `mysql`. If unset, the `DATABASE_URL` scheme selects the database. |
-| `DATABASE_URL` | empty | `postgres://user:pass@host:5432/db` or `mysql://user:pass@host:3306/db` |
-| `DB_SCHEMA` | `public` | PostgreSQL schema that holds the `workspaces` table (not used by MySQL) |
-| `PHARMA_DATA_FILE` | `server/data/pharma.json` | JSON adapter's file path |
-| `PORT` | `3000` | HTTP port |
-| `HOST` | `0.0.0.0` | Bind address |
+| `SUPABASE_URL` | yes | `https://YOUR-PROJECT.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes (recommended) | Server-only key that bypasses Row Level Security |
+| `SUPABASE_ANON_KEY` | alternative | Only if you add RLS policies that allow the anon key to read/write |
+| `PORT` | no, default `3000` | HTTP port |
+| `HOST` | no, default `0.0.0.0` | Bind address |
 
-### JSON adapter (default)
+`loadConfig()` reads real environment variables first, then a local `.env`
+file. The `.env` file is ignored by Git.
 
-```powershell
-npm.cmd start
-```
+---
 
-No database server needed. Health check reports `"adapter":"json"`.
+## 3. Database
 
-### PostgreSQL adapter (installed and running)
-
-PostgreSQL 17 was installed with winget as the Windows service
-`postgresql-x64-17`, listening on `127.0.0.1:5432`. The setup script finds it,
-creates the `pharmaanalytics` database if needed, and prints the command to use:
-
-```powershell
-npm.cmd run pg:setup
-#   Found installed service: postgresql-x64-17
-#   $env:DATABASE_URL = 'postgres://postgres:postgres@127.0.0.1:5432/pharmaanalytics'
-#   npm.cmd start
-```
-
-Then, in the terminal where you want to run the app:
-
-```powershell
-$env:DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:5432/pharmaanalytics"
-npm.cmd start
-```
-
-Verify:
-
-```powershell
-Invoke-RestMethod http://localhost:3000/api/health
-# "adapter":"postgres"
-```
-
-`npm.cmd run pg:start` / `npm.cmd run pg:stop` control the server. On another
-machine with a standard PostgreSQL install, set `DATABASE_URL` to your own
-connection string (with your password) and run `pg:setup` once to create the
-database. If no service exists, `pg:setup` can also use the official portable
-binaries zip under `%LOCALAPPDATA%\PharmaAnalytics` (download it first; see the
-script's `$Zip` parameter) — that path uses `trust` auth bound to `127.0.0.1` and
-should never be exposed to a network.
-
-`init()` creates this table automatically:
+One table holds whole workspace snapshots:
 
 ```sql
-CREATE TABLE IF NOT EXISTS public.workspaces (
-  name TEXT PRIMARY KEY,                  -- 'mine' or 'demo'
-  state JSONB,
-  session JSONB,
-  state_updated_at TIMESTAMPTZ,
-  session_updated_at TIMESTAMPTZ
+create table public.workspaces (
+  name text primary key,
+  state jsonb,
+  session jsonb,
+  state_updated_at text,
+  session_updated_at text
 );
 ```
 
-When Postgres starts for the first time, the factory copies any existing
-workspaces from `pharma.json` into the table, so saved data is not lost. The app
-behaves exactly the same; only the storage behind the port changed.
+Timestamps are ISO strings so timezone settings cannot change what the API
+returns. `state` and `session` are JSONB snapshots. Row Level Security stays
+on with no policies; the service role key is used only by Express.
 
-To force JSON again, unset the variable or set `DB_ADAPTER=json`.
+### Workspace names
 
-### MySQL / MariaDB adapter
+| Name | Who uses it |
+| --- | --- |
+| `demo` | The shared sample workspace — every device sees the same demo data |
+| `mine` | The old shared record, kept for reference |
+| `mine:<24-char-device-id>` | One private **My data** workspace per browser profile |
 
-The `mysql2` driver is installed. On this machine a MySQL-compatible server is
-available through XAMPP (MariaDB 10.4) on **port 3307** with user `root` and no
-password. Start it if needed, create the database once, then start the app:
+The browser generates a random 24-character ID and saves it in `localStorage`
+under `pharma_device_id`. Laptop A and laptop B therefore get different
+workspaces and different saved logins. Clearing site data generates a new ID.
 
-```powershell
-# Start the XAMPP server (skip if already listening on 3307)
-Start-Process 'C:\xampp\mysql\bin\mysqld.exe' `
-  -ArgumentList '--defaults-file=C:\xampp\mysql\bin\my.ini','--port=3307','--console' `
-  -WorkingDirectory 'C:\xampp\mysql\bin' -WindowStyle Hidden
-
-# Create the database once
-& 'C:\xampp\mysql\bin\mysql.exe' -h 127.0.0.1 -P 3307 -u root `
-  -e "CREATE DATABASE IF NOT EXISTS pharmaanalytics CHARACTER SET utf8mb4;"
-
-$env:DATABASE_URL = "mysql://root@127.0.0.1:3307/pharmaanalytics"
-npm.cmd start
-```
-
-Verify with `Invoke-RestMethod http://localhost:3000/api/health` — it should
-report `"adapter":"mysql"`.
-
-`init()` creates this table automatically:
+Inspect the table in the Supabase **Table Editor** or SQL Editor:
 
 ```sql
-CREATE TABLE IF NOT EXISTS workspaces (
-  name VARCHAR(32) PRIMARY KEY,        -- 'mine' or 'demo'
-  state JSON,
-  session JSON,
-  state_updated_at VARCHAR(40),        -- ISO timestamp strings
-  session_updated_at VARCHAR(40)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+select name,
+       jsonb_array_length(state -> 'accounts') as accounts,
+       session is not null as signed_in
+from public.workspaces
+order by name;
 ```
 
-The first start copies existing `pharma.json` workspaces into MySQL, exactly as
-with PostgreSQL. For a standard MySQL server, use your own URL, e.g.
-`mysql://app:secret@localhost:3306/pharmaanalytics`. A MySQL 8 service
-(`MySQL80`) is also installed on this machine at port 3306, but its `root`
-password is not known here — supply it in `DATABASE_URL` if you want to use
-that server.
+### Migrating the old `mine` workspace
+
+The old JSON store (`server/data/pharma.json`) contains a shared `mine`
+workspace. The browser now uses a private `mine:<device-id>` workspace, so
+copying the row into Supabase alone is not enough.
+
+1. Run the updated `supabase/schema.sql` once in the SQL Editor. The `grant`
+   lines are required.
+2. Run `npm.cmd run migrate`. It uploads the old `mine` and `demo` snapshots to
+   Supabase.
+3. Open the app in the browser profile you want to migrate. If that profile has
+   no saved `My data` yet, the app copies Supabase `mine` into its own
+   `mine:<device-id>` workspace automatically.
+
+If the profile already has a workspace and you want the old `mine` instead, use
+a fresh browser profile (or clear site data for `http://localhost:3000`), which
+creates a new device ID and triggers the adoption. Do not clear site data if
+you still have unsaved offline changes you want to keep.
 
 ---
 
-## 4. Endpoints
+## 4. Files
 
-Base URL: `http://localhost:3000/api`. All responses are JSON;
-errors are `{"ok":false,"error":"..."}`.
+```
+server/server.js               process entry + graceful shutdown
+server/app.js                  Express app, static files, error handler
+server/config.js               environment/.env configuration
+server/db.js                   Supabase client + workspace queries
+server/api.js                  REST routes
+server/reports.js              sales/analytics selectors
+server/tests/database.test.js  Supabase-layer tests with a fake client
+supabase/schema.sql            table to run once in the SQL Editor
+.env.example                   credential template
+server/data/pharma.json        old JSON file, no longer used by the app
+```
+
+---
+
+## 5. Endpoints
+
+All responses are JSON with `{"ok":true, ...}`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/health` | Liveness + active adapter name |
-| GET | `/workspaces` | Both workspaces: sizes, timestamps, whether they have data |
-| GET | `/workspaces/:workspace/state` | Full state (`null` if never saved) |
-| PUT | `/workspaces/:workspace/state` | Replace state — body `{"state":{...}}` |
-| GET | `/workspaces/:workspace/session` | Signed-in user |
-| PUT | `/workspaces/:workspace/session` | Save session — body `{"session":{...}}` |
-| DELETE | `/workspaces/:workspace/session` | Clear session (sign out) |
-| GET | `/workspaces/:workspace/meta` | Record counts without the full snapshot |
-| GET | `/workspaces/:workspace/collections/:name` | One array: `products`, `sales`, `accounts`, `requests`, `stock-requests`, `product-requests`, `daily-sales`, `deliveries`, `shares` |
-| GET | `/workspaces/:workspace/reports/sales?period=month&value=2026-11` | Day/month/year/all report |
-| GET | `/workspaces/:workspace/reports/analytics?range=week` | Sales, cost, profit per day |
-| DELETE | `/workspaces/:workspace?confirm=yes` | Reset one workspace |
+| `GET` | `/api/health` | `{ok, version, adapter:"supabase", uptimeSeconds}` |
+| `GET` | `/api/workspaces` | List stored workspaces and sizes |
+| `GET` | `/api/workspaces/:name/state` | Read a snapshot |
+| `PUT` | `/api/workspaces/:name/state` | Save a snapshot: `{state:{...}}` |
+| `GET` | `/api/workspaces/:name/session` | Read the saved login |
+| `PUT` | `/api/workspaces/:name/session` | Save the login: `{session:{...}}` |
+| `DELETE` | `/api/workspaces/:name/session` | Sign out on the server |
+| `GET` | `/api/workspaces/:name/meta` | Record counts and timestamps |
+| `GET` | `/api/workspaces/:name/collections/:name` | One array from the snapshot |
+| `GET` | `/api/workspaces/:name/reports/sales?period=month&value=2026-11` | Sales report |
+| `GET` | `/api/workspaces/:name/reports/analytics?range=month` | Analytics report |
+| `DELETE` | `/api/workspaces/:name?confirm=yes` | Reset one workspace |
 
-`:workspace` is `mine` or `demo`. Example calls are in the earlier API guide
-section; the URLs and bodies did not change in the hexagonal refactor.
+`:name` may be `demo`, `mine`, or `mine:<device-id>`.
 
----
+Example:
 
-## 5. Browser integration (unchanged)
-
-1. `src/data/data.js` checks `/api/health`, then loads state and session via
-   the API and caches them in `localStorage`.
-2. Every write from `business.js` ends in `saveState()` / `saveSession()`, which
-   cache locally and `PUT` to the API.
-3. Offline (`file://` or server down) uses the cache and retries on reconnect.
-4. The top bar badge shows **API online** or **Local only**.
-
----
-
-## 6. Tests
-
-```
-npm.cmd test
+```powershell
+$id = (Invoke-RestMethod http://localhost:3000/api/workspaces).workspaces[0].name
+Invoke-RestMethod "http://localhost:3000/api/workspaces/$id/meta"
 ```
 
-The 11 tests prove that the application service works against a **fake in-memory
-repository** implementing the port, and that both SQL adapters obey the same
-contract using fake `pg` / `mysql2` pools — no live database is needed.
-That is the main benefit of the hexagonal design: the use cases are testing
-business behaviour, not infrastructure.
+---
+
+## 6. Offline behavior
+
+`src/data/data.js` is the only front-end file that talks to the API.
+
+1. On boot it checks `/api/health`; if online it first pushes any **pending
+   offline changes**, then fills the local cache from Supabase.
+2. Every save writes `localStorage` first, then `PUT`s to Supabase. A failed
+   `PUT` sets the persistent flag `pharma_sync_needed`.
+3. If Supabase is down, the app still works from the cache and shows **Local only**.
+4. On the next successful health check, the cached state and session are pushed
+   BEFORE the server copy is read back. That is what prevents newly added
+   accounts from being overwritten by an older snapshot.
+
+If you want to force the browser to re-upload its current cache, run this in the
+browser console and reload:
+
+```js
+localStorage.setItem('pharma_sync_needed', '1'); location.reload();
+```
 
 ---
 
-## 7. Troubleshooting
+## 7. Why accounts sometimes appeared not to save
+
+Three things could make accounts look lost:
+
+1. **The database was not running.** The badge showed **Local only**, so the
+   account existed only in that browser's cache.
+2. **The old offline conflict.** When the database came back, an older server
+   snapshot could replace the newer cached one. The persistent
+   `pharma_sync_needed` flag fixes that.
+3. **Device separation.** Accounts added in **My data** on one laptop are
+   private to that laptop by design. Only **Demo data** is shared.
+
+With Supabase, the server is reachable from anywhere, but the same rules still
+apply if the browser is offline.
+
+---
+
+## 8. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| `node` / `npm` not found | Open a new terminal after winget changed `PATH`, or use `npm.cmd` |
-| `npm.ps1 cannot be loaded` | Use `npm.cmd`; PowerShell blocks the `.ps1` launcher here |
+| `Set SUPABASE_URL...` on start | Fill `.env` from `.env.example` |
+| `permission denied for table workspaces` | Re-run the updated `supabase/schema.sql`; it grants `service_role` table access |
+| `Supabase select failed` | Run `supabase/schema.sql` in the SQL Editor |
+| `Supabase upsert failed` with 401/403 | Use the service role key, or add RLS policies for the anon key |
+| `npm.cmd run migrate` says permission denied | Same grant fix, then run `npm.cmd run migrate` again |
+| Health says version 1.x or 2.x | An old server is running — stop it and run `npm.cmd start` again |
 | Port 3000 in use | `$env:PORT=8080; npm.cmd start` |
-| Health says `json` but you want a database | Set `$env:DATABASE_URL` to a `postgres://` or `mysql://` URL, then start |
-| Postgres connection refused | Run `npm.cmd run pg:start` and check port 5432 in `DATABASE_URL` |
-| MySQL connection refused (port 3307) | Start the XAMPP `mysqld.exe` shown in section 3 |
-| `password authentication failed` | Fix the credentials in `DATABASE_URL` (Postgres here: `postgres:postgres`; XAMPP: `root` with no password) |
-| Wrong adapter selected | Check `DB_ADAPTER` isn't overriding `DATABASE_URL`; health reports the active one |
-| Data looks old | Reload the page; boot prefetches from the active adapter |
-| Badge says **Local only** | Start `npm.cmd start` and reload |
+| Accounts do not appear on another laptop | Expected for **My data**; use **Demo data** if you want a shared sample |
+| Accounts still missing after reconnect | Run the `pharma_sync_needed` console command above and reload |
+| Data looks old | Reload; boot prefetches from Supabase |
 
-### Security note
+## 9. Deploy to Render
 
-Passwords remain in plain JSON / JSONB / MySQL JSON columns and role checks
-still happen in the browser. This is a local demo/school project structure. A production system
-needs hashed passwords, token login and server-side authorisation in the
-application layer.
+Deploy this as a **Web Service**, not a Static Site. The Express server must run
+because the Supabase service role key stays on the server.
+
+Using the included [`render.yaml`](render.yaml):
+
+1. Commit and push these changes first. They are not committed yet.
+2. In Render, choose **New → Blueprint** and select the repository.
+3. Fill `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` when prompted. Do not paste
+   the service role key into `render.yaml`.
+4. Render uses these settings from the blueprint:
+   ```text
+   Build Command:  npm ci
+   Start Command:  npm start
+   Health Check:   /api/health
+   ```
+5. Open the rendered URL and confirm the badge says **API online**.
+
+Manual setup works too: create a **Web Service**, runtime **Node**, then set the
+same build/start commands, `/api/health` as the health check path, and the two
+Supabase environment variables in the Render dashboard. Do not set `PORT`
+manually — Render provides it.
+
+Notes:
+
+- `.env` is local-only. Render reads environment variables from the dashboard.
+- Only browser assets are public. Requests for `/server/...`, `/supabase/...`,
+  `/package.json` and `/.env` return `404`.
+- `localhost:3000` and your Render domain are different origins, so each has a
+  separate browser `pharma_device_id` and separate `My data` cache. The
+  Supabase legacy `mine` row is adopted on a fresh browser profile.
+- The Render free plan sleeps after inactivity, so the first request after a
+  sleep can take a few seconds.
+- Verify with `GET https://YOUR-APP.onrender.com/api/health`, or run
+  `npm run db:check` in the Render Shell.
+
+Security note: passwords are still stored as plain JSON in Supabase and role
+checks happen in the browser. This is suitable for a local demo or school
+project, not production.

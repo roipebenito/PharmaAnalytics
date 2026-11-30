@@ -1,12 +1,7 @@
 'use strict';
 
-/* ============================================================
-   DOMAIN — read-only report rules (pure functions)
-   ------------------------------------------------------------
-   Mirrors the selectors in src/business/business.js so the API
-   can answer questions about a workspace without downloading
-   the whole snapshot. No database or framework imports.
-   ============================================================ */
+/* Read-only report helpers. They mirror the selectors in the browser app so
+   the API can answer report questions without sending the whole snapshot. */
 
 const COST_RATE = 0.6; // same assumption as the browser app when cost is missing
 const pad2 = n => String(n).padStart(2, '0');

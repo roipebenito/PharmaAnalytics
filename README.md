@@ -1,12 +1,9 @@
-# PharmaAnalytics — HTML / CSS / JavaScript + Node / Express API
+﻿# PharmaAnalytics — HTML / CSS / JavaScript + Node / Express API
 
-A pharmacy management app built with **plain HTML, CSS and JavaScript**, now
-served by a **hexagonal Node.js / Express backend**. The database sits behind a
-port with three swappable adapters: a local JSON file (default), PostgreSQL or
-MySQL/MariaDB.
-The browser keeps an offline `localStorage` cache. Everything stays on this
-computer; nothing is sent anywhere. See **[API.md](API.md)** for the backend,
-architecture, endpoints and setup.
+A pharmacy management app built with **plain HTML, CSS and JavaScript**, served
+by a straightforward **Node.js / Express backend backed by Supabase**.
+The browser keeps an offline `localStorage` cache. See **[API.md](API.md)** for
+the Supabase setup, endpoints and troubleshooting.
 
 Currency: **Philippine peso (₱)**.
 
@@ -51,27 +48,23 @@ analytics ranges and day/month/year reporting.             │   │
               js/app.js — composition root / bootstrap
 ```
 
-### Node / Express backend (hexagonal)
+### Node / Express + Supabase backend
 
-`server/` adds a fourth piece outside the onion: Express hosts the same pages
-and exposes the API. Its inside is also layered — **domain → application →
-port → adapter** — so the database is replaceable without touching routes or
-rules. The browser's data layer (`src/data/data.js`) is the only front-end file
-that talks to it (`GET`/`PUT`/`DELETE` under `/api/`). See **[API.md](API.md)**.
+`server/` hosts the same pages and exposes `/api`. It is deliberately simple:
+`server/api.js` defines the routes, `server/db.js` calls Supabase, and
+`server/reports.js` calculates reports. There is no adapter or port layer.
+The browser's data layer (`src/data/data.js`) is the only front-end file that
+talks to it. See **[API.md](API.md)**.
 
 ```
-Browser ── /api/... ──► inbound HTTP adapter ──► application use cases
-                                                   │
-                                             outbound port
-                                              ┌───────┼───────┐
-                                       JSON file  Postgres  MySQL
-                                       adapter    adapter   adapter
-localStorage cache ◄── state + session ─────────┘
+Browser ── /api/... ──► Express routes ──► Supabase workspaces table
+   ▲                                            │
+   └── localStorage cache ◄── state + session ──┘
 ```
 
-Switch databases with one environment variable: `DATABASE_URL=postgres://...`
-or `DATABASE_URL=mysql://...`; without it JSON is used. Existing JSON data is
-copied into the chosen database on first run.
+**My data** is private to each browser profile (`mine:<device-id>`); **Demo data** is shared by every device.
+Copy `.env.example` to `.env`, add your Supabase URL and service role key, then run `npm.cmd start`.
+
 
 - **Layer 3 — data & integration** (`src/data/data.js`): the only code that
   reads/writes the API and localStorage (the offline "localdb"), restores the
@@ -98,13 +91,14 @@ npm.cmd install
 npm.cmd start
 ```
 
-Then open **http://localhost:3000/**. The top bar shows **API online** when the
-backend is connected. Node.js 22 is installed on this machine; use `npm.cmd`
-because PowerShell blocks the `npm.ps1` launcher. To use PostgreSQL, run
-`npm.cmd run pg:setup` once, then set `$env:DATABASE_URL` as it prints. For
-MySQL/MariaDB set `$env:DATABASE_URL = "mysql://root@127.0.0.1:3307/pharmaanalytics"`
-and start with `npm.cmd start`. See
-[API.md](API.md#3-choosing-a-database-adapter).
+Then open **http://localhost:3000/**. The top bar shows **API online** when
+Express and Supabase are both reachable. Before the first start, copy
+`.env.example` to `.env` and fill in `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` from your Supabase project settings. Also run
+`supabase/schema.sql` once in the Supabase SQL Editor. Node.js 22 is installed
+on this machine; use `npm.cmd` because PowerShell blocks the `npm.ps1`
+launcher. See **[API.md](API.md)**. For Render, deploy as a Web Service using
+[`render.yaml`](render.yaml); see [API.md](API.md#9-deploy-to-render).
 
 **Without the backend:** double-click `index.html`. The app still works from
 `file://` using only the browser cache (the badge shows **Local only**), and it
@@ -366,16 +360,24 @@ or deletes the other.
 
 | What | Where |
 | --- | --- |
-| Shared source of truth — both workspaces | JSON: `server/data/pharma.json`. PostgreSQL: `public.workspaces` (JSONB). MySQL: `workspaces` (JSON) |
+| Shared source of truth — both workspaces | Supabase `public.workspaces` (`state` and `session` JSONB) |
 | My data — offline/browser cache | `localStorage` key `pharma_state` — the whole workspace as one JSON value |
 | My data — cached signed-in user | `localStorage` key `pharma_user` |
 | Demo data — offline/browser cache | `localStorage` key `pharma_demo_state` |
 | Demo data — cached signed-in user | `localStorage` key `pharma_demo_user` |
 | Fallback when localStorage is blocked | `sessionStorage` with the same keys (lasts until the tab closes) |
 
-The server wins when both copies exist. If the backend is offline, the browser
-cache is used and uploaded again on the next connection. To reset one workspace
-on the server: `DELETE /api/workspaces/mine?confirm=yes`.
+The server wins when both copies exist, except that a pending offline save is
+uploaded first. If Supabase is offline, the browser cache is used and uploaded
+again on the next connection. To reset one workspace on the server:
+`DELETE /api/workspaces/mine:<device-id>?confirm=yes`. Demo data is reset with
+`DELETE /api/workspaces/demo?confirm=yes`.
+
+To move the old JSON `mine` workspace into Supabase, run the updated
+`supabase/schema.sql` once, then `npm.cmd run migrate`. On a browser profile
+with no existing `My data`, the app copies Supabase `mine` into its own
+`mine:<device-id>` workspace automatically. Use `npm.cmd run db:check` to
+verify Supabase access.
 
 You can see it in the browser: **F12 → Application → Local Storage → the page
 URL**. The values are plain JSON, so the "database" is easy to inspect, copy
@@ -430,16 +432,17 @@ pharma-html/
   src/presentation/presentation.js  outer layer: pages, shell, cards, modals, receipts
   src/app.js                  composition root: events and boot
   server/server.js            Node process entry + graceful shutdown
-  server/app.js               hexagonal composition root
-  server/domain/              pure rules, reporting, errors, repository port
-  server/application/         use cases (work through the port)
-  server/adapters/inbound/    Express REST router
-  server/adapters/outbound/   JSON file + PostgreSQL + MySQL repositories
-  server/infrastructure/      config + adapter factory/migration
-  server/tests/               hexagonal use-case + adapter contract tests
-  server/data/pharma.json     JSON adapter store (created at runtime)
-  package.json                express + pg + mysql2 dependencies, npm scripts
-  API.md                      backend guide, hexagonal design, endpoints
+  server/app.js               Express app, static files, error handler
+  server/config.js            environment + .env configuration
+  server/db.js                Supabase client + workspace queries
+  server/api.js               REST routes
+  server/reports.js           sales/analytics selectors
+  server/tests/               Supabase-layer tests with a fake client
+  supabase/schema.sql         table to run once in the SQL Editor
+  .env.example                Supabase credential template
+  server/data/pharma.json     old JSON file, no longer used by the app
+  package.json                express + @supabase/supabase-js, npm scripts
+  API.md                      backend guide, setup and endpoints
   assets/meds/*.svg           medicine images (7 built-in illustrations)
   README.md                   this file
 ```
@@ -471,8 +474,8 @@ Passwords are stored in this
 browser's database in plain form so the app can work with no server, and an
 owner can deliberately reveal admin and staff passwords on the Accounts page.
 With the Node backend, the same JSON (including passwords) is also stored in
-`server/data/pharma.json` or in the PostgreSQL/MySQL `workspaces` table;
-permissions are still checked in the browser, not by the API. This is fine for a local demo or school project, but it is **not
+the Supabase `public.workspaces` table; permissions are still checked in the
+browser, not by the API. This is fine for a local demo or school project, but it is **not
 production-grade security**. Do not reuse important passwords, and do not use
 this build for real patient or financial data without adding hashed passwords,
 token-based login and server-side role checks.

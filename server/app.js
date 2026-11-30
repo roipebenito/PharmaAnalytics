@@ -1,25 +1,18 @@
 'use strict';
 
-/* ============================================================
-   COMPOSITION ROOT — wires the hexagonal layers together
-   ------------------------------------------------------------
-   inbound HTTP adapter -> application service -> repository port
-                                               -> chosen DB adapter
-   Only this file knows which adapter was selected.
-   ============================================================ */
+/* Express app: static front-end + JSON API backed directly by Supabase. */
 
 const express = require('express');
 const path = require('node:path');
-const {loadConfig} = require('./infrastructure/config');
-const {createRepository} = require('./infrastructure/repositoryFactory');
-const {createWorkspaceService} = require('./application/workspaceService');
-const {createApiRouter} = require('./adapters/inbound/httpApi');
+const {loadConfig} = require('./config');
+const {createDb} = require('./db');
+const {createApi} = require('./api');
 
 const ROOT = path.resolve(__dirname, '..');
 
 async function createApp(config = loadConfig()) {
-  const repository = await createRepository(config);
-  const service = createWorkspaceService(repository);
+  const db = createDb(config);
+  await db.init();
 
   const app = express();
   app.disable('x-powered-by');
@@ -39,9 +32,18 @@ async function createApp(config = loadConfig()) {
     next();
   });
 
-  app.use('/api', createApiRouter(service, config.adapter));
+  app.use('/api', createApi(db));
 
-  /* The same Express process also hosts the existing front-end. */
+  /* Only browser assets are public. Never let the static server expose the
+     backend source, Supabase SQL, package files, .env or old JSON data. */
+  const PRIVATE_PATH = /^\/(?:server|supabase|scripts|node_modules|\.git)(?:\/|$)|^\/(?:\.env[^/]*|package(?:-lock)?\.json|README\.md|API\.md|.*\.log)$/i;
+  app.use((req, res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && PRIVATE_PATH.test(req.path)) {
+      return res.status(404).end();
+    }
+    next();
+  });
+
   app.use(express.static(ROOT, {index: 'index.html', extensions: ['html']}));
   app.use((req, res, next) => {
     if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
@@ -59,7 +61,7 @@ async function createApp(config = loadConfig()) {
     });
   });
 
-  app.locals.repository = repository;
+  app.locals.db = db;
   return app;
 }
 

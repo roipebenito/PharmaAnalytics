@@ -1,24 +1,22 @@
 {
   "name": "pharmaanalytics-api",
-  "version": "1.2.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Hexagonal Node.js / Express backend for PharmaAnalytics with JSON, PostgreSQL and MySQL adapters.",
+  "description": "Express + Supabase backend for PharmaAnalytics with per-device My data workspaces and a shared demo workspace.",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
-    "pg:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-postgres.ps1",
-    "pg:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-postgres.ps1",
-    "pg:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-postgres.ps1",
-    "test": "node --test server/tests/hexagonal.test.js server/tests/postgresAdapter.test.js server/tests/mysqlAdapter.test.js",
-    "check": "node --check server/server.js && node --check server/app.js && node --check server/infrastructure/config.js && node --check server/infrastructure/repositoryFactory.js && node --check server/application/workspaceService.js && node --check server/domain/workspace.js && node --check server/domain/reporting.js && node --check server/domain/errors.js && node --check server/adapters/inbound/httpApi.js && node --check server/adapters/outbound/jsonFileRepository.js && node --check server/adapters/outbound/postgresRepository.js && node --check server/adapters/outbound/mysqlRepository.js"
+    "db:check": "node server/check.js",
+    "migrate": "node server/migrate.js",
+    "check": "node --check server/server.js && node --check server/app.js && node --check server/config.js && node --check server/db.js && node --check server/reports.js && node --check server/api.js && node --check server/migrate.js && node --check server/check.js",
+    "test": "node --test server/tests/database.test.js server/tests/api.test.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "mysql2": "^3.24.6",
-    "pg": "^8.16.3"
+    "@supabase/supabase-js": "^2.120.0",
+    "express": "^5.1.0"
   }
 }
