@@ -120,6 +120,7 @@ document.addEventListener('click', async e => {
   else if (a === 'tab') { S.tab = d.t; S.sel = (S.requests.find(r => r.st === d.t) || {}).id || ''; render(); }
   else if (a === 'pick') { S.sel = d.id; render(); }
   else if (a === 'invfilter') { S.invFilter = d.f; render(); }
+  else if (a === 'toggleadjust') { S.showAllAdjustments = !S.showAllAdjustments; render(); }
   else if (a === 'restock') { S.stockMode = 'adjust'; S.stockModal = Number(d.id); S.stockName = ''; render(); }
   else if (a === 'reqstock') { const p = S.products.find(x => x.id === Number(d.id)); S.stockMode = 'request'; S.stockModal = Number(d.id); S.stockName = p ? p.name : ''; render(); }
   else if (a === 'reqstockall') { S.stockMode = 'request'; S.stockModal = null; S.stockName = ''; render(); }

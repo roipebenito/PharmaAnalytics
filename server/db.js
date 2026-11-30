@@ -22,6 +22,42 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 const now = () => new Date().toISOString();
 const bytes = value => value == null ? 0 : Buffer.byteLength(JSON.stringify(value));
 const count = (state, key) => Array.isArray(state && state[key]) ? state[key].length : 0;
+const ADJ_ID_RE = /^ADJ-(\d+)$/;
+
+/* Stock removals are an audit trail, not disposable cart data. A browser that
+   has not loaded the audit code yet would otherwise overwrite the whole
+   snapshot and erase who removed stock. Keep stored records on every PUT. */
+const mergeAuditTrail = (incoming, existing) => {
+  if (!isObject(incoming) || !isObject(existing)) return incoming;
+  const stored = Array.isArray(existing.stockLogs) ? existing.stockLogs : [];
+  if (!stored.length) return incoming;
+
+  const sent = Array.isArray(incoming.stockLogs) ? incoming.stockLogs : [];
+  const merged = [];
+  const seen = new Set();
+  const push = log => {
+    const key = log && log.id ? String(log.id) : `row-${merged.length}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push(log);
+  };
+  stored.forEach(push); // stored copy wins; audit records are immutable
+  sent.forEach(push);  // only genuinely new records are added
+  merged.sort((a, b) =>
+    (Number(b && b.ts) || 0) - (Number(a && a.ts) || 0) ||
+    String(b && b.id || '').localeCompare(String(a && a.id || ''))
+  );
+
+  const next = {...incoming, stockLogs: merged};
+  const counters = isObject(incoming.counters) ? {...incoming.counters} : {};
+  const maxAdjustment = merged.reduce((n, log) => {
+    const match = ADJ_ID_RE.exec(String(log && log.id || ''));
+    return match ? Math.max(n, Number(match[1])) : n;
+  }, Number(counters.adjustment) || 0);
+  if (maxAdjustment > (Number(counters.adjustment) || 0)) counters.adjustment = maxAdjustment;
+  next.counters = counters;
+  return next;
+};
 
 function fail(error, action) {
   if (!error) return;
@@ -70,9 +106,11 @@ function createDb(config) {
 
   async function setState(name, state) {
     check(name);
+    const row = await selectRow('state', name);
+    const nextState = mergeAuditTrail(state, row && row.state);
     const at = now();
-    await upsert({name, state, state_updated_at: at});
-    return {updatedAt: at, bytes: bytes(state)};
+    await upsert({name, state: nextState, state_updated_at: at});
+    return {updatedAt: at, bytes: bytes(nextState)};
   }
 
   async function getSession(name) {

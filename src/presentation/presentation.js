@@ -27,6 +27,9 @@ const myRemovalRequests = () => S.requests.filter(r =>
   r.byEmail ? String(r.byEmail).toLowerCase() === String(S.email || '').toLowerCase() : r.by === S.user
 );
 /* Manual stock changes are audit records. A reduction to zero is a removal. */
+const adjustmentLogs = () => (S.stockLogs || []).slice().sort((a, b) =>
+  (Number(b && b.ts) || 0) - (Number(a && a.ts) || 0)
+);
 const stockAdjustmentVerb = log => Number(log.amount) < 0
   ? (Number(log.after) === 0 ? 'removed' : 'reduced') : 'added';
 const stockAdjustmentRole = log => roleLabel(log.role || emailRole(log.byEmail));
@@ -608,24 +611,30 @@ function productRequestsCard() {
 }
 
 function latestAdjustmentHTML(product) {
-  const log = (S.stockLogs || []).find(x => x.productId === product.id);
+  const log = adjustmentLogs().find(x => x.productId === product.id);
   if (!log) return '';
   return `<div class="mut" style="margin-top:6px">Last ${stockAdjustmentLast(log)} · ${log.amount > 0 ? '+' : ''}${log.amount} units · “${esc(log.note)}”</div>`;
 }
 
-/* Everyone can see who changed stock and why, including write-offs/removals. */
+/* Every owner/admin/staff account can see who changed stock and why. The log
+   is shared, so another signed-in owner sees the deletion within 3 seconds. */
 function stockAdjustmentsCard() {
-  const logs = (S.stockLogs || []).slice(0, 8);
+  const all = adjustmentLogs();
+  const logs = S.showAllAdjustments ? all : all.slice(0, 8);
   return `<div class="card" style="margin-top:16px">
-    ${cardHead('Stock adjustment log', 'Manual adds, reductions and removals are recorded with the admin name and note.', `<span class="pill">${(S.stockLogs || []).length}</span>`)}
-    ${logs.length ? logs.map(l => `<div class="request-row">
-      <div><b>${esc(l.item)} · ${stockAdjustmentWho(l)}</b>
-        <div class="mut">${esc(l.before)} → ${esc(l.after)} units · ${esc(relTime(l.ts))}${l.byEmail ? ' · ' + esc(l.byEmail) : ''}</div>
-        <div class="mut">Note: ${esc(l.note || 'No note added.')}</div>
-      </div>
-      <div class="acts"><span class="pill ${Number(l.amount) < 0 ? 'red' : 'grn'}">${l.amount > 0 ? '+' : ''}${l.amount} units</span></div>
-    </div>`).join('') : emptyState('No manual stock adjustments yet. Admin changes are recorded here automatically.', 'inventory')}
-    <div class="note-line">Reductions and removals are logged just like additions — nothing is hidden.</div>
+    ${cardHead('Stock adjustment log', 'Manual adds, reductions and removals are recorded with the account name, role, email and note.', `<span class="pill">${all.length}</span>`)}
+    ${logs.length ? logs.map(l => {
+      const verb = stockAdjustmentVerb(l);
+      return `<div class="request-row">
+        <div><b>${esc(l.item)} · ${stockAdjustmentWho(l)}</b>
+          <div class="mut">${esc(l.before)} → ${esc(l.after)} units · ${esc(relTime(l.ts))}${l.byEmail ? ' · ' + esc(l.byEmail) : ''}</div>
+          <div class="mut">Note: ${esc(l.note || 'No note added.')}</div>
+        </div>
+        <div class="acts"><span class="pill ${Number(l.amount) < 0 ? 'red' : 'grn'}">${verb.charAt(0).toUpperCase() + verb.slice(1)} · ${l.amount > 0 ? '+' : ''}${l.amount} units</span></div>
+      </div>`;
+    }).join('') : emptyState('No manual stock adjustments yet. Owner/admin changes are recorded here automatically.', 'inventory')}
+    ${all.length > 8 ? `<div class="note-line"><button class="link-btn" data-act="toggleadjust">${S.showAllAdjustments ? 'Show latest 8 only' : `Show all ${all.length} entries`}</button></div>` : ''}
+    <div class="note-line">Reductions and removals are logged just like additions — nothing is hidden, and another owner sees the same record.</div>
   </div>`;
 }
 

@@ -174,7 +174,7 @@ All responses are JSON with `{"ok":true, ...}`.
 
 `:name` is normally `mine` (real data) or `demo` (showcase). Old `mine:<device-id>` names are still accepted by the API for one-off migration/reset.
 
-Collection names for `/collections/:name` include `stock-adjustments`, which holds the permanent audit trail of manual stock changes (who, role, before/after and note).
+Collection names for `/collections/:name` include `stock-adjustments`, which holds the permanent audit trail of manual stock changes (who, role, email, before/after and note). `PUT /state` preserves stored `stockLogs` records even when an older client sends a snapshot without them, so one owner cannot erase another owner's deletion history by saving stale data.
 
 Example:
 

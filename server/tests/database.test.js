@@ -106,6 +106,45 @@ test('db validates device names and upserts state/session snapshots', async () =
   await assert.rejects(() => db.getState('../etc'), err => err.status === 404);
 });
 
+test('state saves preserve the shared stock audit trail from older clients', async () => {
+  const client = fakeClient([{
+    name: 'mine',
+    state: {
+      v: 3,
+      accounts: [],
+      stockLogs: [{
+        id: 'ADJ-004', item: 'Paracetamol', amount: -20, before: 20, after: 0,
+        by: 'Roi', byEmail: 'roi.creator@gmail.com', role: 'creator',
+        note: 'Expired stock deleted', ts: 2000
+      }]
+    }
+  }]);
+  const db = createDb({client});
+
+  // An older browser does not even know stockLogs exists.
+  await db.setState('mine', {v: 3, accounts: [{email: 'kyla.creator@gmail.com'}]});
+  const afterOldClient = (await db.getState('mine')).state;
+  assert.equal(afterOldClient.stockLogs.length, 1);
+  assert.equal(afterOldClient.stockLogs[0].by, 'Roi');
+  assert.equal(afterOldClient.stockLogs[0].note, 'Expired stock deleted');
+  assert.equal(afterOldClient.counters.adjustment, 4);
+
+  // A second owner records another deletion; both names must survive.
+  await db.setState('mine', {
+    v: 3,
+    accounts: [],
+    stockLogs: [{
+      id: 'ADJ-005', item: 'Ibuprofen', amount: -8, before: 8, after: 0,
+      by: 'Kyla', byEmail: 'kyla.creator@gmail.com', role: 'creator',
+      note: 'Damaged stock deleted', ts: 3000
+    }]
+  });
+  const afterBoth = (await db.getState('mine')).state;
+  assert.deepEqual(afterBoth.stockLogs.map(l => l.id), ['ADJ-005', 'ADJ-004']);
+  assert.deepEqual(afterBoth.stockLogs.map(l => l.by), ['Kyla', 'Roi']);
+  assert.equal(afterBoth.counters.adjustment, 5);
+});
+
 test('clearing a session keeps the saved accounts/state', async () => {
   const client = fakeClient();
   const db = createDb({client});

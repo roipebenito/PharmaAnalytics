@@ -46,7 +46,7 @@ const roleLabel = r => r === 'creator' ? 'Owner' : r === 'admin' ? 'Admin' : r =
 const round2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const COST_RATE = 0.6; // assumed cost when a product has no recorded cost
 const LOW_STOCK = 10;
-const STATE_VERSION = 3;
+const STATE_VERSION = 4;
 const FIRST_OWNER = 'roi';
 /* Analytics ranges shown on the owner / admin overview. */
 const ANALYTICS_RANGES = [['week', 'Weekly'], ['month', 'Monthly'], ['quarter', 'Quarterly'], ['half', 'Half a year'], ['year', 'Yearly'], ['custom', 'Custom dates']];
@@ -57,7 +57,7 @@ const S = {
   view: 'login', role: null, user: '', email: '',
   cat: 'All', q: '', invQ: '', invFilter: 'all', cart: {}, pay: 'Cash',
   tab: 'pending', sel: '', modal: null, stockModal: null, stockMode: 'adjust', stockName: '', addModal: false,
-  addPrefill: null, pendingStockApproval: null,
+  showAllAdjustments: false, addPrefill: null, pendingStockApproval: null,
   receipt: null, share: null, accModal: false, accCreator: null,
   pwModal: null, showPasswords: false,
   repPeriod: 'month', repValue: '', report: null,
@@ -97,6 +97,12 @@ function migrateState(data) {
         delete a.pwPending;
       }
     });
+  }
+  if (data.v == null || data.v < 4) {
+    // v3 -> v4: manual stock changes now have a permanent audit trail.
+    if (!Array.isArray(data.stockLogs)) data.stockLogs = [];
+    if (!data.counters) data.counters = {};
+    if (!Number.isFinite(Number(data.counters.adjustment))) data.counters.adjustment = 0;
   }
   data.v = STATE_VERSION;
   return data;
