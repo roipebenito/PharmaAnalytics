@@ -3,7 +3,7 @@ services:
     name: pharmaanalytics
     runtime: node
     plan: free
-    autoDeploy: true
+    autoDeployTrigger: commit
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health

@@ -55,6 +55,7 @@ Supabase are both reachable.
 | `npm.cmd run dev` | Same, with auto-restart when server files change |
 | `npm.cmd run db:check` | Verify URL, key, table grants and visible workspaces |
 | `npm.cmd run migrate` | Copy the old `server/data/pharma.json` workspaces into Supabase |
+| `npm.cmd run merge:devices` | Merge old `mine:<device-id>` rows into the shared `mine` row |
 | `npm.cmd run check` | Syntax-check the server files |
 | `npm.cmd test` | Run the Supabase-layer tests with a fake client |
 
@@ -99,42 +100,39 @@ on with no policies; the service role key is used only by Express.
 
 | Name | Who uses it |
 | --- | --- |
-| `demo` | The shared sample workspace — every device sees the same demo data |
-| `mine` | The old shared record, kept for reference |
-| `mine:<24-char-device-id>` | One private **My data** workspace per browser profile |
+| `mine` | **My data** — the real shared workspace used by every employee/creator and device |
+| `demo` | The shared sample workspace — every device sees the same showcase data |
+| `mine:<24-char-device-id>` | Old per-device workspaces from the previous design; no longer written by the app |
 
-The browser generates a random 24-character ID and saves it in `localStorage`
-under `pharma_device_id`. Laptop A and laptop B therefore get different
-workspaces and different saved logins. Clearing site data generates a new ID.
+The browser no longer generates a `pharma_device_id`. Both workspaces are
+shared through Supabase, so a new account or product created by `roi.creator`
+appears on every device within a few seconds. The signed-in account is still
+stored per browser (`pharma_user` / `pharma_demo_user`), so different people can
+be signed in as different roles at the same time.
 
 Inspect the table in the Supabase **Table Editor** or SQL Editor:
 
 ```sql
 select name,
        jsonb_array_length(state -> 'accounts') as accounts,
-       session is not null as signed_in
+       jsonb_array_length(state -> 'products') as products,
+       state_updated_at
 from public.workspaces
 order by name;
 ```
 
 ### Migrating the old `mine` workspace
 
-The old JSON store (`server/data/pharma.json`) contains a shared `mine`
-workspace. The browser now uses a private `mine:<device-id>` workspace, so
-copying the row into Supabase alone is not enough.
+The old JSON store (`server/data/pharma.json`) contains the shared `mine`
+snapshot. `mine` is now the live workspace directly.
 
 1. Run the updated `supabase/schema.sql` once in the SQL Editor. The `grant`
    lines are required.
 2. Run `npm.cmd run migrate`. It uploads the old `mine` and `demo` snapshots to
    Supabase.
-3. Open the app in the browser profile you want to migrate. If that profile has
-   no saved `My data` yet, the app copies Supabase `mine` into its own
-   `mine:<device-id>` workspace automatically.
-
-If the profile already has a workspace and you want the old `mine` instead, use
-a fresh browser profile (or clear site data for `http://localhost:3000`), which
-creates a new device ID and triggers the adoption. Do not clear site data if
-you still have unsaved offline changes you want to keep.
+3. If you created data in an old `mine:<device-id>` workspace, run
+   `npm.cmd run merge:devices` once. It adds any accounts/products/sales from
+   those rows into the shared `mine` row without deleting duplicates.
 
 ---
 
@@ -174,7 +172,7 @@ All responses are JSON with `{"ok":true, ...}`.
 | `GET` | `/api/workspaces/:name/reports/analytics?range=month` | Analytics report |
 | `DELETE` | `/api/workspaces/:name?confirm=yes` | Reset one workspace |
 
-`:name` may be `demo`, `mine`, or `mine:<device-id>`.
+`:name` is normally `mine` (real data) or `demo` (showcase). Old `mine:<device-id>` names are still accepted by the API for one-off migration/reset.
 
 Example:
 
@@ -194,9 +192,17 @@ Invoke-RestMethod "http://localhost:3000/api/workspaces/$id/meta"
 2. Every save writes `localStorage` first, then `PUT`s to Supabase. A failed
    `PUT` sets the persistent flag `pharma_sync_needed`.
 3. If Supabase is down, the app still works from the cache and shows **Local only**.
-4. On the next successful health check, the cached state and session are pushed
-   BEFORE the server copy is read back. That is what prevents newly added
-   accounts from being overwritten by an older snapshot.
+4. On the next successful health check, the cached **state** is pushed BEFORE
+   the server copy is read back. That is what prevents newly added accounts
+   from being overwritten by an older snapshot.
+5. While a workspace is open, the browser polls its `/state` endpoint every
+   **3 seconds**. If `updatedAt` changed on another device, the app merges that
+   snapshot and re-renders. This is near-real-time; no page reload is needed.
+   Polling pauses while a form field is focused or the tab is hidden, then
+   catches up when you return.
+6. The signed-in user is **per browser** (`pharma_user` / `pharma_demo_user`).
+   It is not pushed to the shared workspace, so one device signing in as Staff
+   cannot change the Owner already signed in on another device.
 
 If you want to force the browser to re-upload its current cache, run this in the
 browser console and reload:
@@ -216,11 +222,12 @@ Three things could make accounts look lost:
 2. **The old offline conflict.** When the database came back, an older server
    snapshot could replace the newer cached one. The persistent
    `pharma_sync_needed` flag fixes that.
-3. **Device separation.** Accounts added in **My data** on one laptop are
-   private to that laptop by design. Only **Demo data** is shared.
+3. **Old device workspaces.** Before this build, accounts added in **My data**
+   lived in `mine:<device-id>`. Run `npm.cmd run merge:devices` once to copy
+   those records into the shared `mine` row.
 
-With Supabase, the server is reachable from anywhere, but the same rules still
-apply if the browser is offline.
+With Supabase, the server is reachable from anywhere. If the browser is offline,
+the cache is used until the connection returns.
 
 ---
 
@@ -235,9 +242,9 @@ apply if the browser is offline.
 | `npm.cmd run migrate` says permission denied | Same grant fix, then run `npm.cmd run migrate` again |
 | Health says version 1.x or 2.x | An old server is running — stop it and run `npm.cmd start` again |
 | Port 3000 in use | `$env:PORT=8080; npm.cmd start` |
-| Accounts do not appear on another laptop | Expected for **My data**; use **Demo data** if you want a shared sample |
+| Accounts do not appear on another device | Check that the badge says **API online** and both devices chose **My data**; old records may need `npm.cmd run merge:devices` |
 | Accounts still missing after reconnect | Run the `pharma_sync_needed` console command above and reload |
-| Data looks old | Reload; boot prefetches from Supabase |
+| Data looks old | Wait up to 3 seconds; an open workspace polls Supabase automatically. Reload also prefetches. |
 
 ## 9. Deploy to Render
 
@@ -268,13 +275,15 @@ Notes:
 - `.env` is local-only. Render reads environment variables from the dashboard.
 - Only browser assets are public. Requests for `/server/...`, `/supabase/...`,
   `/package.json` and `/.env` return `404`.
-- `localhost:3000` and your Render domain are different origins, so each has a
-  separate browser `pharma_device_id` and separate `My data` cache. The
-  Supabase legacy `mine` row is adopted on a fresh browser profile.
+- `localhost:3000` and your Render domain only have separate localStorage
+  caches; both read and write the same Supabase `mine` and `demo` rows.
+- Every device polling the same workspace stays in sync. Sign-ins stay local
+  to each browser, so two roles can be active on two devices.
 - The Render free plan sleeps after inactivity, so the first request after a
   sleep can take a few seconds.
-- Verify with `GET https://YOUR-APP.onrender.com/api/health`, or run
-  `npm run db:check` in the Render Shell.
+- Verify with `GET https://YOUR-APP.onrender.com/api/health`. On the free plan
+  use the Deploy Log for startup errors; Render Shell/SSH is only available on
+  paid services. `npm run db:check` is for your local machine.
 
 Security note: passwords are still stored as plain JSON in Supabase and role
 checks happen in the browser. This is suitable for a local demo or school

@@ -120,9 +120,9 @@ function startPage() {
   const demoAcc = demoSession ? (demo.accounts || []).find(a => a.email === demoSession.email) : null;
   const myTitle = myAcc ? 'My data — continue as ' + myAcc.name : (mine.accounts || []).length ? 'My data — sign in' : 'My data — set up my pharmacy';
   const mySub = myAcc
-    ? 'Back to ' + myAcc.email + ' and everything you saved in this browser.'
+    ? 'Back to ' + myAcc.email + ' and the shared live workspace.'
     : (mine.accounts || []).length
-      ? 'Sign in to your own accounts, inventory, sales and records.'
+      ? 'Sign in to the shared accounts, inventory, sales and records.'
       : 'Create roi as the first owner, then add your own products and sales.';
   const demoTitle = demoAcc ? 'Demo data — continue as ' + demoAcc.name : 'Demo data — choose a role';
   const demoSub = demoAcc
@@ -156,7 +156,7 @@ function startPage() {
       <button type="button" class="start-choice mine" data-act="mydata">
         <span class="start-ico">${icon('store')}</span>
         <span class="start-copy"><b>${esc(myTitle)}</b><span>${esc(mySub)}</span></span>
-        <span class="start-tag keep">My workspace</span>
+        <span class="start-tag keep">Live workspace</span>
         <span class="start-arrow">→</span>
       </button>
       <div class="start-choice demo-card">
@@ -166,7 +166,7 @@ function startPage() {
         <div class="role-chips">${roleChips}</div>
       </div>
     </div>
-    <div class="note">Both workspaces are saved separately in this browser. Switching between them never deletes or overwrites either one.</div>
+    <div class="note">Both workspaces are shared through Supabase; this browser only keeps a local cache. Switching between them never deletes or overwrites either one.</div>
   </div></section>
 </div>`;
 }
@@ -867,7 +867,7 @@ function accountsPage() {
       </table></div>
       <div class="note-line">Every owner starts with the password <b>1234</b>. An owner can see <b>their own</b> password and every <b>admin/staff</b> password with <b>Show passwords</b>, but other owners' passwords stay <b>Private</b>. Each owner changes their own password from the sidebar; an owner can <b>Change</b> only admin/staff passwords here. Removing an account blocks that person from signing in; their past sales, requests, and approvals stay in the records with their email. The three owner accounts cannot be removed.</div>
     </div>
-    <div class="note" style="margin-top:16px">Owner emails are fixed to <b>roi.creator@gmail.com</b>, <b>chynne.creator@gmail.com</b> and <b>kyla.creator@gmail.com</b>. Add chynne and kyla here when ready — each starts with password <b>1234</b> and can change it from the sidebar. Admins and staff use <b>.admin</b> or <b>.staff</b> emails; all work emails must use <b>@gmail.com</b>, and their passwords are set when you create them. Owners can see and change only admin/staff passwords here; owner passwords stay private. Passwords are stored in this browser for this local demo.</div>`);
+    <div class="note" style="margin-top:16px">Owner emails are fixed to <b>roi.creator@gmail.com</b>, <b>chynne.creator@gmail.com</b> and <b>kyla.creator@gmail.com</b>. Add chynne and kyla here when ready — each starts with password <b>1234</b> and can change it from the sidebar. Admins and staff use <b>.admin</b> or <b>.staff</b> emails; all work emails must use <b>@gmail.com</b>, and their passwords are set when you create them. Owners can see and change only admin/staff passwords here; owner passwords stay private. Passwords are stored in the shared workspace as plain text — this is a demo, not production security.</div>`);
 }
 
 /* ============================================================

@@ -2,9 +2,7 @@
 
 /* One-off migration: copy the old JSON workspaces into Supabase.
    Run with: npm.cmd run migrate
-   The legacy "mine" row is stored under its original name. The browser will
-   adopt it into the current device workspace on first boot if that device has
-   no saved My data yet. */
+   The legacy "mine" row is now the live shared My data workspace. */
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,7 +38,7 @@ const SOURCE = path.resolve(__dirname, 'data', 'pharma.json');
   }
 
   console.log('Migration complete.');
-  console.log('Legacy "mine" is stored. Open the app once on each device to adopt it into My data.');
+  console.log('Shared "mine" is the live My data workspace. Run merge:devices once if old device rows exist.');
 })().catch(err => {
   console.error('Migration failed:', err.message);
   if (/permission denied/i.test(err.message)) {

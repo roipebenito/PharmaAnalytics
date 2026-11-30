@@ -62,7 +62,8 @@ Browser ── /api/... ──► Express routes ──► Supabase workspaces t
    └── localStorage cache ◄── state + session ──┘
 ```
 
-**My data** is private to each browser profile (`mine:<device-id>`); **Demo data** is shared by every device.
+**My data** is the real shared workspace (`mine`): every employee, creator and device uses the same Supabase row. **Demo data** (`demo`) is only the sample showcase.
+An open workspace polls Supabase every 3 seconds, so a new account, product or sale created by one person appears on every other device without reloading. Signed-in users are per browser, so different people can be signed in as different roles at the same time.
 Copy `.env.example` to `.env`, add your Supabase URL and service role key, then run `npm.cmd start`.
 
 
@@ -122,8 +123,8 @@ from that device for the **API online** badge to appear.
 ## First-time setup
 
 Every time you open the app while signed out, one screen asks you to choose
-**My data** or **Demo data** — nothing else is a surprise. **My data** opens
-your own saved workspace (or creates the first owner if you have none):
+**My data** or **Demo data** — nothing else is a surprise. **My data** opens the
+shared live workspace (or creates the first owner if the database is empty):
 
 | Owner email | Name |
 | --- | --- |
@@ -145,12 +146,12 @@ your own saved workspace (or creates the first owner if you have none):
 ## Demo data (see everything)
 
 The **My data or demo data?** screen is the only way in. Pick **My data** for
-your own accounts and records, or pick one of the three **role buttons** under
-**Demo data** (Owner, Admin or Staff) to open the realistic sample workspace as
-that user. **Nothing is replaced or deleted** — each workspace has its own
-storage key, so you can switch between them any time and keep working where you
-left off. The first demo choice creates the samples; after that it reopens the
-same demo workspace as whichever role you pick.
+the shared accounts and records used by everyone, or pick one of the three
+**role buttons** under **Demo data** (Owner, Admin or Staff) to open the
+realistic sample workspace as that user. **Nothing is replaced or deleted** —
+each workspace has its own Supabase row and local cache, so you can switch
+between them any time. The first demo choice creates the samples; after that it
+reopens the same demo workspace as whichever role you pick.
 
 Once you are signed in, the sidebar has a one-click switch: **Open demo data**
 while you are in your own workspace, or **Back to my data** while you are in the
@@ -360,32 +361,33 @@ or deletes the other.
 
 | What | Where |
 | --- | --- |
-| Shared source of truth — both workspaces | Supabase `public.workspaces` (`state` and `session` JSONB) |
+| Shared source of truth — both workspaces | Supabase `public.workspaces` `state` JSONB |
 | My data — offline/browser cache | `localStorage` key `pharma_state` — the whole workspace as one JSON value |
-| My data — cached signed-in user | `localStorage` key `pharma_user` |
+| My data — signed-in user (this browser only) | `localStorage` key `pharma_user` |
 | Demo data — offline/browser cache | `localStorage` key `pharma_demo_state` |
-| Demo data — cached signed-in user | `localStorage` key `pharma_demo_user` |
+| Demo data — signed-in user (this browser only) | `localStorage` key `pharma_demo_user` |
 | Fallback when localStorage is blocked | `sessionStorage` with the same keys (lasts until the tab closes) |
 
 The server wins when both copies exist, except that a pending offline save is
 uploaded first. If Supabase is offline, the browser cache is used and uploaded
-again on the next connection. To reset one workspace on the server:
-`DELETE /api/workspaces/mine:<device-id>?confirm=yes`. Demo data is reset with
+again on the next connection. Signed-in users are **per browser** and are not
+uploaded, so different devices can stay signed in as different roles while
+sharing the same data. To reset the live workspace:
+`DELETE /api/workspaces/mine?confirm=yes`. Demo data is reset with
 `DELETE /api/workspaces/demo?confirm=yes`.
 
 To move the old JSON `mine` workspace into Supabase, run the updated
-`supabase/schema.sql` once, then `npm.cmd run migrate`. On a browser profile
-with no existing `My data`, the app copies Supabase `mine` into its own
-`mine:<device-id>` workspace automatically. Use `npm.cmd run db:check` to
-verify Supabase access.
+`supabase/schema.sql` once, then `npm.cmd run migrate`. If you created data in
+the old `mine:<device-id>` workspaces, run `npm.cmd run merge:devices` once to
+add those records to the shared `mine` row. Use `npm.cmd run db:check` to verify
+Supabase access.
 
-You can see it in the browser: **F12 → Application → Local Storage → the page
-URL**. The values are plain JSON, so the "database" is easy to inspect, copy
-or delete.
+You can see the local cache in the browser: **F12 → Application → Local Storage
+→ the page URL**. The values are plain JSON. The real source of truth is
+Supabase, so another device sees changes within about 3 seconds.
 
-Everything is stored in **your** browser on **this** computer. Nothing is sent
-anywhere. Opening the app in a different browser or on a different computer
-starts with an empty inventory and a new first-time setup.
+Opening the app in a different browser still starts on the choice screen, but
+**My data** now opens the same shared workspace instead of an empty one.
 
 ### Upgrading from the older version
 If you used a previous build, your products, sales and requests are kept.

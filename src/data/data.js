@@ -23,20 +23,31 @@ const fmtTime = ts => { const d = new Date(ts); return `${pad2(d.getHours())}:${
 const relTime = ts => dayKey(ts) === dayKey(Date.now()) ? 'Today, ' + fmtTime(ts) : fmtDate(ts) + ', ' + fmtTime(ts);
 
 /* ---------- storage: Express API + browser localStorage cache ----------
-   The Node/Express server owns the shared "demo" workspace and one private
-   "mine:<device-id>" workspace per browser profile. The browser keeps a local
-   cache so the app still works from file:// or when the server is down, then
-   pushes that cache up on the next connection. Because the device ID lives in
-   this browser's localStorage, another laptop gets a brand-new empty workspace
-   and its own saved login. sessionStorage is the fallback for blocked storage. */
+   Supabase owns two shared workspaces: "mine" is the real platform data used
+   by every employee/creator, and "demo" is the sample showcase. The browser
+   keeps a localStorage cache so the app still works offline, then pushes that
+   cache up on the next connection. The signed-in user stays per browser so
+   different people can be signed in as different roles at the same time. */
 const LS_STATE = 'pharma_state';
 const LS_SESSION = 'pharma_user';
 const LS_DEMO_STATE = 'pharma_demo_state';
 const LS_DEMO_SESSION = 'pharma_demo_user';
-const LS_DEVICE_ID = 'pharma_device_id';
 const LS_SYNC_NEEDED = 'pharma_sync_needed';
-const DEVICE_ID_RE = /^[A-Za-z0-9_-]{1,24}$/;
+/* Near-real-time refresh: every device using the same workspace sees new
+   accounts/products/sales within seconds, without reloading. */
+const POLL_INTERVAL_MS = 3000;
+const SELF_WRITE_GRACE_MS = 1200;
 let dataMode = 'mine';
+
+const lastSeen = {
+  mine: {state: null, session: null},
+  demo: {state: null, session: null}
+};
+let remoteChangeHandler = null;
+let pollTimer = null;
+let pollBusy = false;
+let visibilityBound = false;
+let localWriteAt = 0;
 
 const stateKeyFor = mode => mode === 'demo' ? LS_DEMO_STATE : LS_STATE;
 const sessionKeyFor = mode => mode === 'demo' ? LS_DEMO_SESSION : LS_SESSION;
@@ -68,34 +79,9 @@ function lsRemove(key) {
   try { sessionStorage.removeItem(key); } catch { /* ignore */ }
 }
 
-/* A stable ID for this browser profile. 12 random bytes = 24 hex characters,
-   which becomes the Supabase workspace name mine:<device-id>.
-   getRandomValues works on plain http:// too; randomUUID does not. */
-function makeDeviceId() {
-  try {
-    if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
-      const bytes = new Uint8Array(12);
-      globalThis.crypto.getRandomValues(bytes);
-      return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-    }
-  } catch { /* fall through to the Math.random fallback */ }
-  return (Date.now().toString(36) + Math.random().toString(36).slice(2)
-    + Math.random().toString(36).slice(2)).replace(/[^a-z0-9_-]/gi, '').slice(0, 24);
-}
-
-function getDeviceId() {
-  let id = lsGet(LS_DEVICE_ID);
-  if (!id || !DEVICE_ID_RE.test(id)) {
-    id = makeDeviceId();
-    lsSet(LS_DEVICE_ID, id);
-  }
-  return id;
-}
-
-const DEVICE_ID = getDeviceId();
-
-/* "demo" stays shared; only My data is private to this device. */
-function apiWorkspaceFor(mode) { return mode === 'demo' ? 'demo' : `mine:${DEVICE_ID}`; }
+/* Both modes map to shared Supabase rows. "mine" is the real database;
+   "demo" is only the showcase. */
+function apiWorkspaceFor(mode) { return mode === 'demo' ? 'demo' : 'mine'; }
 function apiWorkspaceUrl(mode) { return encodeURIComponent(apiWorkspaceFor(mode)); }
 
 /* ---------- API client ---------- */
@@ -113,6 +99,15 @@ let syncNeeded = lsGet(LS_SYNC_NEEDED) === '1';
 function markSyncNeeded() { syncNeeded = true; lsSet(LS_SYNC_NEEDED, '1'); }
 function clearSyncNeeded() { syncNeeded = false; lsRemove(LS_SYNC_NEEDED); }
 
+function remember(mode, kind, at) {
+  if (lastSeen[mode]) lastSeen[mode][kind] = at || null;
+}
+function noteLocalWrite() { localWriteAt = Date.now(); }
+function onRemoteChange(fn) { remoteChangeHandler = fn; }
+function emitRemoteChange(detail) {
+  if (typeof remoteChangeHandler === 'function') remoteChangeHandler(detail);
+}
+
 async function apiFetch(route, options = {}) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), API_TIMEOUT_MS) : null;
@@ -129,7 +124,9 @@ async function apiFetch(route, options = {}) {
   }
 }
 
-/* Push the browser's cached workspaces up after a failed/offline period. */
+/* Push the browser's cached workspace states up after a failed/offline period.
+   Sessions stay local to this browser; sharing them would let one device change
+   another device's signed-in role. */
 async function syncLocalToApi() {
   let allSaved = true;
   for (const mode of ['mine', 'demo']) {
@@ -137,15 +134,8 @@ async function syncLocalToApi() {
       const raw = lsGet(stateKeyFor(mode));
       if (raw) {
         const state = JSON.parse(raw);
-        await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/state`, {method: 'PUT', body: JSON.stringify({state})});
-      }
-      const userRaw = lsGet(sessionKeyFor(mode));
-      if (userRaw) {
-        await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/session`, {
-          method: 'PUT', body: JSON.stringify({session: JSON.parse(userRaw)})
-        });
-      } else {
-        await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/session`, {method: 'DELETE'});
+        const saved = await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/state`, {method: 'PUT', body: JSON.stringify({state})});
+        remember(mode, 'state', saved && saved.updatedAt);
       }
     } catch { allSaved = false; /* keep the cache and the pending flag */ }
   }
@@ -178,15 +168,10 @@ async function prefetchWorkspaces() {
   if (!(await checkApi())) return;
   await Promise.all(['mine', 'demo'].map(async mode => {
     try {
-      const [remoteState, remoteSession] = await Promise.all([
-        apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/state`),
-        apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/session`)
-      ]);
+      const remoteState = await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/state`);
+      remember(mode, 'state', remoteState && remoteState.updatedAt);
       if (remoteState && remoteState.state && typeof remoteState.state === 'object') {
         lsSet(stateKeyFor(mode), JSON.stringify(remoteState.state));
-      }
-      if (remoteSession && remoteSession.session && typeof remoteSession.session === 'object') {
-        lsSet(sessionKeyFor(mode), JSON.stringify(remoteSession.session));
       }
     } catch { /* this workspace keeps its cached copy */ }
   }));
@@ -215,52 +200,10 @@ async function migrateLegacyIDB() {
   try { indexedDB.deleteDatabase('pharma_analytics'); } catch { /* ignore */ }
 }
 
-/* Bring the signed-in user for this workspace into the local cache. If the
-   server has none but this browser does, adopt the browser session instead. */
-async function hydrateSession(mode) {
-  try {
-    const remote = await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/session`);
-    if (remote && remote.session && typeof remote.session === 'object') {
-      lsSet(sessionKeyFor(mode), JSON.stringify(remote.session));
-    } else {
-      const local = lsGet(sessionKeyFor(mode));
-      if (local) {
-        await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/session`, {
-          method: 'PUT', body: JSON.stringify({session: JSON.parse(local)})
-        });
-      }
-    }
-  } catch { /* local session stays as-is */ }
-}
-
-/* If this device has no My data yet, adopt the old shared "mine" workspace
-   from Supabase (or the browser cache) so migration does not look empty. */
-async function adoptLegacyMine(ws) {
-  await migrateLegacyIDB();
-  const local = lsGet(stateKey());
-  if (local) {
-    await apiFetch(`/workspaces/${apiWorkspaceUrl(ws)}/state`, {
-      method: 'PUT', body: JSON.stringify({state: JSON.parse(local)})
-    });
-    return;
-  }
-
-  const legacy = await apiFetch('/workspaces/mine/state');
-  if (legacy && legacy.state && typeof legacy.state === 'object') {
-    await apiFetch(`/workspaces/${apiWorkspaceUrl(ws)}/state`, {
-      method: 'PUT', body: JSON.stringify({state: legacy.state})
-    });
-    lsSet(stateKey(), JSON.stringify(legacy.state));
-
-    const legacySession = await apiFetch('/workspaces/mine/session');
-    if (legacySession && legacySession.session && typeof legacySession.session === 'object') {
-      await apiFetch(`/workspaces/${apiWorkspaceUrl(ws)}/session`, {
-        method: 'PUT', body: JSON.stringify({session: legacySession.session})
-      });
-      lsSet(sessionKeyFor(ws), JSON.stringify(legacySession.session));
-    }
-  }
-}
+/* Sessions are per browser, so there is nothing to pull from the shared
+   workspace. Another device signing in as a different role must not replace
+   this browser's signed-in account. */
+async function hydrateSession() { /* local session stays as-is */ }
 
 async function loadState(mode) {
   if (mode) setDataMode(mode);
@@ -268,13 +211,12 @@ async function loadState(mode) {
   if (await checkApi()) {
     try {
       const remote = await apiFetch(`/workspaces/${apiWorkspaceUrl(ws)}/state`);
+      remember(ws, 'state', remote && remote.updatedAt);
       if (remote && remote.state && typeof remote.state === 'object') {
-        /* The server wins for this workspace (private device or shared demo). */
+        /* Supabase is the source of truth for both shared workspaces. */
         lsSet(stateKey(), JSON.stringify(remote.state));
-      } else if (ws === 'mine') {
-        await adoptLegacyMine(ws);
       }
-      await hydrateSession(ws);
+      await hydrateSession();
     } catch { /* fall back to the cached copy below */ }
   } else if (ws === 'mine') {
     await migrateLegacyIDB();
@@ -283,14 +225,65 @@ async function loadState(mode) {
   return raw ? JSON.parse(raw) : null;
 }
 
+/* Pull the active workspace from Supabase. A changed updatedAt means another
+   device changed it; the app layer decides how to merge that into the screen. */
+async function pollWorkspace() {
+  if (pollBusy || syncNeeded || lsGet(LS_SYNC_NEEDED) === '1') return false;
+  if (Date.now() - localWriteAt < SELF_WRITE_GRACE_MS) return false;
+  if (!apiChecked && !(await checkApi())) return false;
+  if (!apiOnline) return false;
+  if (typeof document !== 'undefined' && document.hidden) return false;
+
+  pollBusy = true;
+  const mode = dataMode;
+  try {
+    const remoteState = await apiFetch(`/workspaces/${apiWorkspaceUrl(mode)}/state`);
+    const stateAt = (remoteState && remoteState.updatedAt) || null;
+    const hadState = lastSeen[mode].state != null;
+    const stateChanged = stateAt !== lastSeen[mode].state || (hadState && !stateAt);
+    remember(mode, 'state', stateAt);
+    if (!stateChanged) return false;
+
+    const nextState = remoteState && remoteState.state;
+    if (nextState && typeof nextState === 'object') lsSet(stateKeyFor(mode), JSON.stringify(nextState));
+    else lsRemove(stateKeyFor(mode));
+    emitRemoteChange({mode, stateChanged: true, state: nextState});
+    return true;
+  } catch { return false; }
+  finally { pollBusy = false; }
+}
+
+async function refreshNow() {
+  await checkApi();
+  return pollWorkspace();
+}
+
+function startLiveSync() {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => { pollWorkspace().catch(() => {}); }, POLL_INTERVAL_MS);
+  if (typeof document !== 'undefined' && !visibilityBound) {
+    visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) pollWorkspace().catch(() => {});
+    });
+  }
+}
+
+function stopLiveSync() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+}
+
 async function saveState(snapshot) {
   /* Cache first: a sale is never lost just because the API is unreachable. */
+  noteLocalWrite();
   lsSet(stateKey(), JSON.stringify(snapshot));
   if (!apiOnline) { markSyncNeeded(); return; }
   try {
-    await apiFetch(`/workspaces/${apiWorkspaceUrl(dataMode)}/state`, {
+    const saved = await apiFetch(`/workspaces/${apiWorkspaceUrl(dataMode)}/state`, {
       method: 'PUT', body: JSON.stringify({state: snapshot})
     });
+    remember(dataMode, 'state', saved && saved.updatedAt);
   } catch { markSyncNeeded(); }
 }
 
@@ -299,20 +292,14 @@ function loadSession() {
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
+/* A signed-in account belongs to this browser, not to the shared workspace. */
 const saveSession = user => {
+  noteLocalWrite();
   lsSet(sessionKey(), JSON.stringify(user));
-  if (apiOnline) {
-    apiFetch(`/workspaces/${apiWorkspaceUrl(dataMode)}/session`, {
-      method: 'PUT', body: JSON.stringify({session: user})
-    }).catch(() => { markSyncNeeded(); });
-  } else markSyncNeeded();
 };
 const clearSession = () => {
+  noteLocalWrite();
   lsRemove(sessionKey());
-  if (apiOnline) {
-    apiFetch(`/workspaces/${apiWorkspaceUrl(dataMode)}/session`, {method: 'DELETE'})
-      .catch(() => { markSyncNeeded(); });
-  } else markSyncNeeded();
 };
 
 /* ---------- export adapters ---------- */

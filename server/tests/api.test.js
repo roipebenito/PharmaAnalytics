@@ -76,10 +76,12 @@ test('accounts saved through /api are stored and read back', async () => {
     });
     assert.equal(saved.status, 200);
     assert.equal(saved.body.ok, true);
+    assert.ok(saved.body.updatedAt, 'state PUT returns the timestamp used by live refresh');
 
     const loaded = await request(base, `/api/workspaces/${name}/state`);
     assert.equal(loaded.body.state.accounts.length, 1);
     assert.equal(loaded.body.state.accounts[0].email, 'a.admin@gmail.com');
+    assert.equal(loaded.body.updatedAt, saved.body.updatedAt);
 
     const meta = await request(base, `/api/workspaces/${name}/meta`);
     assert.equal(meta.body.records.accounts, 1);
@@ -88,9 +90,11 @@ test('accounts saved through /api are stored and read back', async () => {
       method: 'PUT', body: JSON.stringify({session: {email: 'a.admin@gmail.com'}})
     });
     assert.equal(signedIn.status, 200);
+    assert.ok(signedIn.body.updatedAt);
 
     const session = await request(base, `/api/workspaces/${name}/session`);
     assert.equal(session.body.session.email, 'a.admin@gmail.com');
+    assert.equal(session.body.updatedAt, signedIn.body.updatedAt);
 
     const signedOut = await request(base, `/api/workspaces/${name}/session`, {method: 'DELETE'});
     assert.equal(signedOut.status, 200);

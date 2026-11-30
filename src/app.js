@@ -16,6 +16,20 @@
 
 const go = v => { S.view = v; render(); };
 
+/* A poll found a newer Supabase snapshot. The signed-in account is local to
+   this browser, so only shared state is replaced here. */
+function refreshFromRemote(detail) {
+  if (!detail || !detail.stateChanged) return;
+  applyData(detail.state || {});
+  if (S.view === 'start') return;
+  /* Do not rebuild the page while someone is typing in a field/modal. */
+  const active = document.activeElement;
+  if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+}
+
 /* ============================================================
    Click actions
    ============================================================ */
@@ -83,7 +97,7 @@ document.addEventListener('click', async e => {
       if (chosen) signIn(chosen);
       render();
       const noun = data ? 'opened' : 'created';
-      toast(`Demo workspace ${noun} as ${chosen ? roleLabel(chosen.role) : 'owner'} — your own data is untouched`);
+      toast(`Demo workspace ${noun} as ${chosen ? roleLabel(chosen.role) : 'owner'} — the live workspace is untouched`);
     } catch (err) { toast(err.message); }
   }
   else if (a === 'exp') {
@@ -539,10 +553,13 @@ document.addEventListener('mousemove', e => {
   /* Open on the choice screen only. The choice handler loads the selected
      workspace from its own store — neither workspace is changed by opening.
      First, copy both workspaces from the Express API into the local cache so
-     "My data / Demo data" reflects the server, even when opened from file://. */
+     "My data / Demo data" reflects the shared server data, even from file://. */
   if (typeof prefetchWorkspaces === 'function') {
     try { await prefetchWorkspaces(); } catch { /* the local cache still works */ }
   }
+  if (typeof onRemoteChange === 'function') onRemoteChange(refreshFromRemote);
   S.view = 'start';
   render();
+  /* Keep every open browser in sync with the same Supabase workspace. */
+  if (typeof startLiveSync === 'function') startLiveSync();
 })();

@@ -31,7 +31,7 @@ function fail(error, action) {
   throw Object.assign(new Error(`Supabase ${action} failed: ${error.message || error.code || 'unknown error'}`), {status});
 }
 
-/* Shared "demo" and legacy "mine" first, then device workspaces in stable order. */
+/* Shared "mine" and "demo" first, then old device workspaces in stable order. */
 const workspaceNames = records => {
   const names = new Set(['mine', 'demo', ...(records || []).map(r => r.name).filter(isWorkspace)]);
   const rank = name => name === 'demo' ? 0 : name === 'mine' ? 1 : 2;
