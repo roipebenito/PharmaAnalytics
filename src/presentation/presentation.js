@@ -18,6 +18,15 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&am
 const m = n => '₱' + Number(n).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const toast = t => { const e = $('#toast'); if (!e) return; e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 3000); };
 
+/* Shared request status labels. Staff must be able to tell "rejected" apart
+   from "removed"; a rejected sale stays active and can be requested again. */
+const requestPillClass = st => st === 'pending' ? 'amb' : st === 'approved' ? 'grn' : 'red';
+const requestLabel = st => st === 'pending' ? 'Waiting for review' : st === 'approved' ? 'Approved' : 'Rejected';
+const latestRemovalFor = saleId => S.requests.find(r => r.sale === saleId);
+const myRemovalRequests = () => S.requests.filter(r =>
+  r.byEmail ? String(r.byEmail).toLowerCase() === String(S.email || '').toLowerCase() : r.by === S.user
+);
+
 const MED_IMAGES = [
   ['assets/meds/generic.svg', 'Generic medicine'],
   ['assets/meds/paracetamol.svg', 'Paracetamol (example)'],
@@ -482,9 +491,41 @@ function sale() {
   </div>`;
 }
 
+/* Staff do not have the admin review page, so their own removal decisions are
+   shown here. The request stays in the record after a rejection. */
+function removalRequestsCard() {
+  if (isAdminRole()) return '';
+  const mine = myRemovalRequests();
+  const pending = mine.filter(r => r.st === 'pending').length;
+  const rejected = mine.filter(r => r.st === 'rejected').length;
+  const badge = pending ? `<span class="pill amb">${pending} pending</span>`
+    : rejected ? `<span class="pill red">${rejected} rejected</span>` : '';
+  return `<div class="card" style="margin-top:16px">
+    ${cardHead('Your removal requests', 'An admin or the owner reviews each request. Their decision appears here.', badge)}
+    ${mine.length ? mine.slice(0, 12).map(r => `<div class="request-row">
+      <div><b>${esc(r.id)} · Sale ${esc(r.sale)}</b>
+        <div class="mut">${esc(r.item || '')} · ${m(r.amt)} · ${esc(relTime(r.ts))}</div>
+        <div class="mut">Reason: ${esc(r.reason || 'Other')}${r.note ? ' · ' + esc(r.note) : ''}</div>
+        ${r.st !== 'pending' && r.decidedBy ? `<div class="mut">${requestLabel(r.st)} by ${esc(r.decidedBy)}${r.decidedByEmail ? ' · ' + esc(r.decidedByEmail) : ''}${r.decidedTs ? ' · ' + esc(relTime(r.decidedTs)) : ''}</div>` : ''}
+      </div>
+      <div class="acts"><button class="btn ghost sm" data-act="receipt" data-id="${esc(r.sale)}">Receipt</button><span class="pill ${requestPillClass(r.st)}">${requestLabel(r.st)}</span></div>
+    </div>`).join('') : emptyState('No removal requests yet. Use “Request removal” on a sale if it needs correcting.', 'requests')}
+  </div>`;
+}
+
 function pos() {
   const cats = ['All', ...new Set(S.products.map(p => p.category))];
-  const recent = S.sales.length ? S.sales.map(s => `<tr><td><b>${esc(s.id)}</b></td><td>${esc(fmtTime(s.ts))}</td><td>${esc(s.itemText)}</td><td>${m(s.total)}</td><td><div class="acts" style="justify-content:flex-end;flex-wrap:wrap;gap:6px"><button class="btn ghost sm" data-act="receipt" data-id="${esc(s.id)}">Receipt</button>${s.st === 'ok' ? `<button class="btn red sm" data-act="rm" data-id="${esc(s.id)}">Request removal</button>` : `<span class="pill ${s.st === 'pending' ? 'amb' : 'red'}">${s.st === 'pending' ? 'Removal pending' : 'Removed'}</span>`}</div></td></tr>`).join('') : '<tr><td colspan="5" class="mut">No sales yet. Completed sales appear here.</td></tr>';
+  const recent = S.sales.length ? S.sales.map(s => {
+    const req = latestRemovalFor(s.id);
+    const status = req
+      ? `<span class="pill ${requestPillClass(req.st)}">${req.st === 'pending' ? 'Removal pending' : req.st === 'rejected' ? 'Removal rejected' : 'Removed'}</span>`
+      : s.st === 'pending' ? '<span class="pill amb">Removal pending</span>'
+        : s.st === 'removed' ? '<span class="pill red">Removed</span>' : '';
+    const action = s.st === 'ok'
+      ? `<button class="btn red sm" data-act="rm" data-id="${esc(s.id)}">${req && req.st === 'rejected' ? 'Request again' : 'Request removal'}</button>`
+      : '';
+    return `<tr><td><b>${esc(s.id)}</b></td><td>${esc(fmtTime(s.ts))}</td><td>${esc(s.itemText)}</td><td>${m(s.total)}</td><td><div class="acts" style="justify-content:flex-end;flex-wrap:wrap;gap:6px"><button class="btn ghost sm" data-act="receipt" data-id="${esc(s.id)}">Receipt</button>${action}${status}</div></td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="mut">No sales yet. Completed sales appear here.</td></tr>';
   return shell('pos', `
     ${pageHero('Point of sale', 'Search and select medicines, process customer purchases, choose payment methods, and complete sales transactions.')}
     <div class="pos">
@@ -495,9 +536,10 @@ function pos() {
           <div class="grid" id="gr">${grid()}</div>
         </div>
         <div class="card" style="margin-top:16px">
-          ${cardHead('Your recent sales', 'Receipts and removal requests stay available here.', `<span class="pill">${S.sales.length}</span>`)}
+          ${cardHead('Your recent sales', 'Receipts, removal status and review decisions stay available here.', `<span class="pill">${S.sales.length}</span>`)}
           <div class="table-wrap"><table><tr><th>Sale</th><th>Time</th><th>Items</th><th>Total</th><th></th></tr>${recent}</table></div>
         </div>
+        ${removalRequestsCard()}
       </div>
       ${sale()}
     </div>`);
@@ -739,11 +781,14 @@ function receiptHTML(s, share) {
     : [{name: s.itemText || 'Sale', price: Number(s.total), qty: 1}];
   const tendered = s.tendered != null ? Number(s.tendered) : null;
   const change = s.change != null ? Number(s.change) : null;
+  const removal = latestRemovalFor(s.id);
   const status = s.st === 'removed'
     ? '<div class="rc-status removed">Removed · stock returned</div>'
     : s.st === 'pending'
       ? '<div class="rc-status pending">Removal pending admin review</div>'
-      : '';
+      : removal && removal.st === 'rejected'
+        ? `<div class="rc-status removed">Removal request rejected · sale active${removal.decidedBy ? ' · ' + esc(removal.decidedBy) : ''}</div>`
+        : '';
   return `<div class="ov" data-act="closereceipt"><div class="modal receipt" role="dialog" aria-modal="true" aria-label="Receipt ${esc(s.id)}">
     <div class="rc-head">
       <div class="rc-brand"><img src="assets/hero-icons/receipts-logo.png?v=1" alt="Official Receipts" class="rc-logo"></div>

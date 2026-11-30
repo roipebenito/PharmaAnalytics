@@ -63,7 +63,7 @@ Browser ── /api/... ──► Express routes ──► Supabase workspaces t
 ```
 
 **My data** is the real shared workspace (`mine`): every employee, creator and device uses the same Supabase row. **Demo data** (`demo`) is only the sample showcase.
-An open workspace polls Supabase every 3 seconds, so a new account, product or sale created by one person appears on every other device without reloading. Signed-in users are per browser, so different people can be signed in as different roles at the same time.
+An open workspace polls Supabase every 3 seconds, so a new account, product or sale created by one person appears on every other device without reloading. Approval decisions travel the same way: staff see **Approved** or **Rejected** on their stock and removal requests, and a rejected removal stays visible on **Point of sale** as “Removal rejected” with a **Request again** button. Signed-in users are per browser, so different people can be signed in as different roles at the same time.
 Copy `.env.example` to `.env`, add your Supabase URL and service role key, then run `npm.cmd start`.
 
 
