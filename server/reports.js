@@ -128,6 +128,7 @@ const COLLECTIONS = {
   'stock-requests': 'stockRequests',
   'product-requests': 'productRequests',
   'daily-sales': 'dailySales',
+  'stock-adjustments': 'stockLogs',
   deliveries: 'deliveries',
   shares: 'shares'
 };

@@ -26,6 +26,15 @@ const latestRemovalFor = saleId => S.requests.find(r => r.sale === saleId);
 const myRemovalRequests = () => S.requests.filter(r =>
   r.byEmail ? String(r.byEmail).toLowerCase() === String(S.email || '').toLowerCase() : r.by === S.user
 );
+/* Manual stock changes are audit records. A reduction to zero is a removal. */
+const stockAdjustmentVerb = log => Number(log.amount) < 0
+  ? (Number(log.after) === 0 ? 'removed' : 'reduced') : 'added';
+const stockAdjustmentRole = log => roleLabel(log.role || emailRole(log.byEmail));
+const stockAdjustmentLast = log => `${stockAdjustmentVerb(log)} by ${esc(log.by)} (${esc(stockAdjustmentRole(log))})`;
+const stockAdjustmentWho = log => {
+  const verb = stockAdjustmentVerb(log);
+  return `${verb.charAt(0).toUpperCase() + verb.slice(1)} by ${esc(log.by)} (${esc(stockAdjustmentRole(log))})`;
+};
 
 const MED_IMAGES = [
   ['assets/meds/generic.svg', 'Generic medicine'],
@@ -476,7 +485,7 @@ function grid() {
 
 function sale() {
   const rows = cartRows(), t = cartTotal();
-  return `<div class="card sale-card">
+  return `<div class="card sale-card" id="sale-card">
     ${cardHead('Current sale', rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} in the cart` : 'Nothing added yet', `<span class="pill">${rows.length}</span>`)}
     ${rows.length ? rows.map(r => `<div class="sale-line">
       <div><b>${esc(r.name)}</b><div class="mut">${m(r.price)} each</div></div>
@@ -598,6 +607,28 @@ function productRequestsCard() {
   </div>`;
 }
 
+function latestAdjustmentHTML(product) {
+  const log = (S.stockLogs || []).find(x => x.productId === product.id);
+  if (!log) return '';
+  return `<div class="mut" style="margin-top:6px">Last ${stockAdjustmentLast(log)} · ${log.amount > 0 ? '+' : ''}${log.amount} units · “${esc(log.note)}”</div>`;
+}
+
+/* Everyone can see who changed stock and why, including write-offs/removals. */
+function stockAdjustmentsCard() {
+  const logs = (S.stockLogs || []).slice(0, 8);
+  return `<div class="card" style="margin-top:16px">
+    ${cardHead('Stock adjustment log', 'Manual adds, reductions and removals are recorded with the admin name and note.', `<span class="pill">${(S.stockLogs || []).length}</span>`)}
+    ${logs.length ? logs.map(l => `<div class="request-row">
+      <div><b>${esc(l.item)} · ${stockAdjustmentWho(l)}</b>
+        <div class="mut">${esc(l.before)} → ${esc(l.after)} units · ${esc(relTime(l.ts))}${l.byEmail ? ' · ' + esc(l.byEmail) : ''}</div>
+        <div class="mut">Note: ${esc(l.note || 'No note added.')}</div>
+      </div>
+      <div class="acts"><span class="pill ${Number(l.amount) < 0 ? 'red' : 'grn'}">${l.amount > 0 ? '+' : ''}${l.amount} units</span></div>
+    </div>`).join('') : emptyState('No manual stock adjustments yet. Admin changes are recorded here automatically.', 'inventory')}
+    <div class="note-line">Reductions and removals are logged just like additions — nothing is hidden.</div>
+  </div>`;
+}
+
 function invGrid(rows) {
   if (!S.products.length) return `<div class="empty wide">${icon('inventory')}<p>Inventory is empty. An administrator can add medicines with the “Add medicine” button.</p></div>`;
   if (!rows.length) return `<div class="empty wide">${icon('search')}<p>No medicines match this filter.</p></div>`;
@@ -613,6 +644,7 @@ function invGrid(rows) {
         <div class="stockbar"><i class="${cls}" style="width:${pct}%"></i></div>
         <div class="row mut"><span>Reorder level ${S.lowStock}</span><b>${p.stock} units</b></div>
         <div class="row mut"><span>Value at cost</span><b>${m(p.stock * (p.cost != null ? p.cost : p.price * COST_RATE))}</b></div>
+        ${latestAdjustmentHTML(p)}
         ${isAdminRole() ? `<button class="btn ghost sm" data-act="restock" data-id="${p.id}">Adjust stock</button>` : `<button class="btn sm" data-act="reqstock" data-id="${p.id}">Request stock</button>`}
       </div>
     </div>`;
@@ -645,7 +677,8 @@ function inventory() {
     </div>
     <div class="grid" id="inv-grid" style="margin-top:16px">${invGrid(rows)}</div>
     ${productRequestsCard()}
-    ${stockRequestsCard()}`);
+    ${stockRequestsCard()}
+    ${stockAdjustmentsCard()}`);
 }
 
 /* ============================================================
@@ -1098,8 +1131,10 @@ function modal() {
       ${modalHead(req ? 'Request stock addition' : 'Adjust stock', req ? (p ? `${esc(p.name)} currently has <b>${p.stock}</b> units.` : 'Choose a medicine from the list, or type the name of the medicine you need.') : `${esc(p.name)} currently has <b>${p.stock}</b> units.`)}
       ${req ? `<label>Medicine<input id="sr-med" list="stock-med-list" maxlength="80" placeholder="Type or choose a medicine" value="${esc(prefill)}" required autofocus><datalist id="stock-med-list">${options}</datalist></label>` : ''}
       <label>${req ? (isAdminRole() ? 'Units Sent' : 'Units Requested') : 'Change in units'}<input id="sqty" type="number" step="1" value="10" ${req ? 'min="1"' : ''} required></label>
-      ${req ? '<label>Note for the admin<textarea id="snote" rows="2" placeholder="Delivery reference, supplier, or what happened"></textarea></label>' : '<div class="note">Positive numbers add stock; negative numbers write off damaged or expired units.</div>'}
-      <div class="note">${req ? 'This does not change stock yet. An admin or the owner verifies the delivery before it is added. If the medicine is new, they add it to inventory first.' : 'Admin changes take effect immediately.'}</div>
+      ${req
+        ? '<label>Note for the admin<textarea id="snote" rows="2" maxlength="200" placeholder="Delivery reference, supplier, or what happened"></textarea></label>'
+        : '<label>Reason / note for the record<textarea id="snote" rows="2" maxlength="200" placeholder="Damaged, expired, stock count correction, supplier fix…" required></textarea></label>'}
+      <div class="note">${req ? 'This does not change stock yet. An admin or the owner verifies the delivery before it is added. If the medicine is new, they add it to inventory first.' : 'Positive numbers add stock; negative numbers write off damaged or expired units. The change is saved with your name, role and note.'}</div>
       <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">${req ? 'Send for verification' : 'Save stock'}</button></div>
     </form></div>`;
   }
@@ -1118,8 +1153,25 @@ function modal() {
 /* ============================================================
    Render
    ============================================================ */
+let lastRenderedView = null;
+
+/* Re-rendering the same screen must not throw the user back to the top. This
+   is most obvious on phones, where the cart sits below the product grid.
+   Only a real screen change scrolls to the top. */
 function render() {
   const views = {start: startPage, setup: setupPage, login: loginPage, admin, pos, requests, inventory, sales: salesPage, daily: dailySalesPage, receipts: receiptsPage, accounts: accountsPage};
+  const y = window.scrollY;
+  const viewChanged = lastRenderedView !== S.view;
+  lastRenderedView = S.view;
+
   $('#root').innerHTML = (views[S.view] || loginPage)() + (['login', 'setup', 'start'].includes(S.view) ? '' : modal());
-  window.scrollTo(0, 0);
+
+  if (viewChanged) { window.scrollTo(0, 0); return; }
+  if (!y) return;
+  window.scrollTo(0, y);
+  /* Mobile browsers sometimes clamp the old scroll position before the new
+     DOM has been laid out; restore once more after layout settles. */
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => { if (window.scrollY !== y) window.scrollTo(0, y); });
+  }
 }

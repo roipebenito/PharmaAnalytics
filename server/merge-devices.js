@@ -11,7 +11,7 @@ const {createDb} = require('./db');
 
 const COLLECTIONS = [
   'accounts', 'products', 'sales', 'requests', 'stockRequests',
-  'productRequests', 'dailySales', 'deliveries', 'shares'
+  'productRequests', 'dailySales', 'stockLogs', 'deliveries', 'shares'
 ];
 
 const recordKey = (name, row) => {

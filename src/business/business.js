@@ -63,18 +63,18 @@ const S = {
   repPeriod: 'month', repValue: '', report: null,
   anaRange: 'month', anaFrom: '', anaTo: '', prodReqModal: false,
   products: [], sales: [], requests: [], stockRequests: [],
-  productRequests: [], dailySales: [],
+  productRequests: [], dailySales: [], stockLogs: [],
   accounts: [], deliveries: [], shares: [],
-  counters: {sale: 1000, request: 0, stockReq: 0, product: 0, productReq: 0, dailySale: 0, account: 0, delivery: 0, share: 0},
+  counters: {sale: 1000, request: 0, stockReq: 0, product: 0, productReq: 0, dailySale: 0, account: 0, delivery: 0, share: 0, adjustment: 0},
   lowStock: LOW_STOCK
 };
 
 function freshData() {
   return {
     products: [], sales: [], requests: [], stockRequests: [],
-    productRequests: [], dailySales: [],
+    productRequests: [], dailySales: [], stockLogs: [],
     accounts: [], deliveries: [], shares: [],
-    counters: {sale: 1000, request: 0, stockReq: 0, product: 0, productReq: 0, dailySale: 0, account: 0, delivery: 0, share: 0}
+    counters: {sale: 1000, request: 0, stockReq: 0, product: 0, productReq: 0, dailySale: 0, account: 0, delivery: 0, share: 0, adjustment: 0}
   };
 }
 
@@ -110,6 +110,7 @@ function applyData(data) {
   S.stockRequests = Array.isArray(data.stockRequests) ? data.stockRequests : [];
   S.productRequests = Array.isArray(data.productRequests) ? data.productRequests : [];
   S.dailySales = Array.isArray(data.dailySales) ? data.dailySales : [];
+  S.stockLogs = Array.isArray(data.stockLogs) ? data.stockLogs : [];
   S.accounts = Array.isArray(data.accounts) ? data.accounts : [];
   S.deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
   S.shares = Array.isArray(data.shares) ? data.shares : [];
@@ -137,6 +138,7 @@ function snapshotState() {
     stockRequests: S.stockRequests,
     productRequests: S.productRequests,
     dailySales: S.dailySales,
+    stockLogs: S.stockLogs,
     accounts: S.accounts,
     deliveries: S.deliveries,
     shares: S.shares,
@@ -458,13 +460,27 @@ async function doDecideProduct(requestId, decision) {
   }
 }
 
-async function doAdjustStock(productId, amount) {
+/* Manual changes are written off/added immediately, so keep a permanent audit
+   record. A reduction to zero is labelled "removed"; a smaller reduction is
+   "reduced". Every record carries who did it, their role and a required note. */
+async function doAdjustStock(productId, amount, note) {
   requireAdmin();
-  if (!amount) throw new Error('Enter a non-zero amount.');
+  const delta = Math.trunc(Number(amount));
+  if (!delta) throw new Error('Enter a non-zero amount.');
+  const reason = String(note || '').trim().slice(0, 200);
+  if (!reason) throw new Error('Add a note explaining the stock adjustment.');
   const p = S.products.find(x => x.id === productId);
   if (!p) throw new Error('Medicine not found.');
-  if (Number(p.stock) + amount < 0) throw new Error('Stock cannot go below zero.');
-  p.stock = Number(p.stock) + amount;
+  const before = Number(p.stock);
+  const after = before + delta;
+  if (after < 0) throw new Error('Stock cannot go below zero.');
+  p.stock = after;
+  S.stockLogs.unshift({
+    id: 'ADJ-' + String(++S.counters.adjustment).padStart(3, '0'),
+    productId: p.id, item: p.name, amount: delta, before, after,
+    kind: delta < 0 ? (after === 0 ? 'removed' : 'reduced') : 'added',
+    by: S.user, byEmail: S.email, role: S.role, note: reason, ts: Date.now()
+  });
   await saveData();
 }
 
@@ -831,12 +847,23 @@ async function doLoadDemoData() {
   ];
   const shares = shareDefs.map((x, i) => share('SHR-' + String(i + 1).padStart(3, '0'), x[0], x[1], x[2], x[3], x[4]));
 
+  const adjustment = (id, productId, amount, before, after, by, byEmail, role, note, days) => ({
+    id, productId, item: product(productId).name, amount, before, after,
+    kind: amount < 0 ? (after === 0 ? 'removed' : 'reduced') : 'added',
+    by, byEmail, role, note, ts: ago(days)
+  });
+  const stockLogs = [
+    adjustment('ADJ-003', 2, -6, 6, 0, 'Mika', 'Mika.admin@gmail.com', 'admin', 'Expired stock written off after the count.', 1),
+    adjustment('ADJ-002', 9, -12, 30, 18, 'Ana', 'Ana.admin@gmail.com', 'admin', 'Damaged packs removed from the shelf.', 3),
+    adjustment('ADJ-001', 11, 8, 12, 20, 'Roi', 'roi.creator@gmail.com', 'creator', 'Supplier correction added to stock.', 5)
+  ];
+
   applyData({
     v: STATE_VERSION, accounts, products, sales, requests, stockRequests,
-    productRequests, dailySales, deliveries, shares,
+    productRequests, dailySales, stockLogs, deliveries, shares,
     counters: {
       sale: 1000 + sales.length, request: 10, stockReq: 9, product: 16, productReq: 7,
-      dailySale: 14, account: 11, delivery: 4, share: 12
+      dailySale: 14, account: 11, delivery: 4, share: 12, adjustment: 3
     }
   });
   await saveData();

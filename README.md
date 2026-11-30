@@ -63,7 +63,7 @@ Browser ── /api/... ──► Express routes ──► Supabase workspaces t
 ```
 
 **My data** is the real shared workspace (`mine`): every employee, creator and device uses the same Supabase row. **Demo data** (`demo`) is only the sample showcase.
-An open workspace polls Supabase every 3 seconds, so a new account, product or sale created by one person appears on every other device without reloading. Approval decisions travel the same way: staff see **Approved** or **Rejected** on their stock and removal requests, and a rejected removal stays visible on **Point of sale** as “Removal rejected” with a **Request again** button. Signed-in users are per browser, so different people can be signed in as different roles at the same time.
+An open workspace polls Supabase every 3 seconds, so a new account, product or sale created by one person appears on every other device without reloading. Approval decisions travel the same way: staff see **Approved** or **Rejected** on their stock and removal requests, and a rejected removal stays visible on **Point of sale** as “Removal rejected” with a **Request again** button. Manual stock changes require a note and appear in **Inventory → Stock adjustment log** with who made the change, their role, and whether units were added, reduced or removed. Signed-in users are per browser, so different people can be signed in as different roles at the same time.
 Copy `.env.example` to `.env`, add your Supabase URL and service role key, then run `npm.cmd start`.
 
 
@@ -366,6 +366,7 @@ or deletes the other.
 | My data — signed-in user (this browser only) | `localStorage` key `pharma_user` |
 | Demo data — offline/browser cache | `localStorage` key `pharma_demo_state` |
 | Demo data — signed-in user (this browser only) | `localStorage` key `pharma_demo_user` |
+| Stock adjustment audit trail | `stockLogs` inside the shared snapshot (`stock-adjustments` via the API) |
 | Fallback when localStorage is blocked | `sessionStorage` with the same keys (lasts until the tab closes) |
 
 The server wins when both copies exist, except that a pending offline save is

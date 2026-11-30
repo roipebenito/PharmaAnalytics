@@ -16,6 +16,13 @@
 
 const go = v => { S.view = v; render(); };
 
+/* Cart buttons only change the current sale. Replacing just that card keeps
+   the phone scrolled exactly where the user tapped − or +. */
+function refreshCart() {
+  const card = $('#sale-card');
+  if (card && typeof sale === 'function') card.outerHTML = sale();
+}
+
 /* A poll found a newer Supabase snapshot. The signed-in account is local to
    this browser, so only shared state is replaced here. */
 function refreshFromRemote(detail) {
@@ -105,9 +112,9 @@ document.addEventListener('click', async e => {
     else downloadCSV(S.sales.map(s => ({id: s.id, date: fmtDate(s.ts), time: fmtTime(s.ts), itemText: s.itemText, pay: s.pay, by: s.by, byEmail: s.byEmail || '', total: s.total, st: s.st})), 'sales.csv');
     toast('Report exported');
   }
-  else if (a === 'add') { S.cart[d.id] = (S.cart[d.id] || 0) + 1; const y = scrollY; render(); scrollTo(0, y); }
-  else if (a === 'q') { const n = (S.cart[d.id] || 0) + Number(d.d); n > 0 ? S.cart[d.id] = n : delete S.cart[d.id]; const y = scrollY; render(); scrollTo(0, y); }
-  else if (a === 'pay') { S.pay = d.p; const y = scrollY; render(); scrollTo(0, y); }
+  else if (a === 'add') { S.cart[d.id] = (S.cart[d.id] || 0) + 1; refreshCart(); }
+  else if (a === 'q') { const n = (S.cart[d.id] || 0) + Number(d.d); n > 0 ? S.cart[d.id] = n : delete S.cart[d.id]; refreshCart(); }
+  else if (a === 'pay') { S.pay = d.p; refreshCart(); }
   else if (a === 'cat') { S.cat = d.c; render(); }
   else if (a === 'rm') { S.modal = d.id; render(); }
   else if (a === 'tab') { S.tab = d.t; S.sel = (S.requests.find(r => r.st === d.t) || {}).id || ''; render(); }
@@ -354,9 +361,11 @@ document.addEventListener('submit', async e => {
         await doRequestStock(S.stockModal, name, qty, ($('#snote') || {}).value || '');
         toast('Stock request sent — waiting for admin verification');
       } else {
-        if (!(await askConfirm('Adjust stock by ' + qty + ' units? The inventory changes immediately.', {title: 'Adjust stock?', okLabel: 'Adjust stock'}))) return;
-        await doAdjustStock(S.stockModal, qty);
-        toast('Stock updated');
+        const note = ($('#snote') || {}).value || '';
+        if (!String(note).trim()) { toast('Add a note explaining the adjustment'); return; }
+        if (!(await askConfirm('Adjust stock by ' + qty + ' units? The change is logged with your name, role and note.', {title: 'Adjust stock?', okLabel: 'Adjust stock'}))) return;
+        await doAdjustStock(S.stockModal, qty, note);
+        toast(qty < 0 ? 'Stock reduced and logged' : 'Stock added and logged');
       }
       S.stockModal = null; S.stockMode = 'adjust'; S.stockName = ''; render();
     } catch (err) { toast(err.message); }
@@ -431,12 +440,11 @@ document.addEventListener('change', async e => {
   if (e.target.matches && e.target.matches('.q-num')) {
     const id = e.target.dataset.id;
     const n = Math.trunc(Number(e.target.value));
-    const y = scrollY;
     if (!Number.isFinite(n) || n < 1) delete S.cart[id];
     else S.cart[id] = n;
     /* change fires on blur — defer the redraw so a button the user just
        clicked (e.g. Complete sale) is still in the DOM for its click event. */
-    setTimeout(() => { render(); scrollTo(0, y); }, 0);
+    setTimeout(refreshCart, 0);
   }
 });
 

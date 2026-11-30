@@ -139,6 +139,7 @@ function createDb(config) {
         stockRequests: count(state, 'stockRequests'),
         productRequests: count(state, 'productRequests'),
         dailySales: count(state, 'dailySales'),
+        stockAdjustments: count(state, 'stockLogs'),
         deliveries: count(state, 'deliveries'),
         shares: count(state, 'shares')
       }

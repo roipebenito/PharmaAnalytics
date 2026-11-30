@@ -70,7 +70,11 @@ test('accounts saved through /api are stored and read back', async () => {
     const page = await request(base, '/index.html');
     assert.equal(page.status, 200);
 
-    const state = {v: 1, accounts: [{email: 'a.admin@gmail.com', name: 'Anna', role: 'admin'}]};
+    const state = {
+      v: 1,
+      accounts: [{email: 'a.admin@gmail.com', name: 'Anna', role: 'admin'}],
+      stockLogs: [{id: 'ADJ-001', item: 'Paracetamol', amount: -5, before: 10, after: 5, by: 'Anna', role: 'admin', note: 'Damaged stock', ts: Date.now()}]
+    };
     const saved = await request(base, `/api/workspaces/${name}/state`, {
       method: 'PUT', body: JSON.stringify({state})
     });
@@ -85,6 +89,10 @@ test('accounts saved through /api are stored and read back', async () => {
 
     const meta = await request(base, `/api/workspaces/${name}/meta`);
     assert.equal(meta.body.records.accounts, 1);
+    assert.equal(meta.body.records.stockAdjustments, 1);
+    const audit = await request(base, `/api/workspaces/${name}/collections/stock-adjustments`);
+    assert.equal(audit.body.count, 1);
+    assert.equal(audit.body.rows[0].note, 'Damaged stock');
 
     const signedIn = await request(base, `/api/workspaces/${name}/session`, {
       method: 'PUT', body: JSON.stringify({session: {email: 'a.admin@gmail.com'}})
