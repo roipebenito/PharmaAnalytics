@@ -298,7 +298,7 @@ function shell(active, body) {
   <main>
     <div class="topbar">
       <div class="crumb"><span class="crumb-dot"></span><span>Main branch</span><span class="sep">/</span><b>${esc(title)}</b></div>
-      <div class="top-actions"><span class="pill api ${typeof isApiOnline === 'function' && isApiOnline() ? 'on' : ''}" title="${typeof isApiOnline === 'function' && isApiOnline() ? 'Saved to the Node/Express API' : 'Offline — saved in this browser only'}">${typeof isApiOnline === 'function' && isApiOnline() ? 'API online' : 'Local only'}</span><span class="live-dot"></span><span class="pill role ${creator ? 'gold' : ''}">${roleLabel(S.role)}</span></div>
+      <div class="top-actions"><span class="pill api ${typeof isApiOnline === 'function' && isApiOnline() ? 'on' : ''}" title="${typeof isApiOnline === 'function' && isApiOnline() ? 'Connected to the server' : 'Offline — saved in this browser only'}">${typeof isApiOnline === 'function' && isApiOnline() ? 'Online' : 'Offline'}</span><span class="live-dot"></span><span class="pill role ${creator ? 'gold' : ''}">${roleLabel(S.role)}</span></div>
     </div>
     ${body}
   </main></div>`;

@@ -1,0 +1,319 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R] /Count 6 >>
+endobj
+4 0 obj
+<< /Length 4245 >>
+stream
+BT /F2 24 Tf 0.15 0.03 0.25 rg 54 738 Td (PharmaAnalytics) Tj ET
+BT /F2 16 Tf 0.32 0.08 0.52 rg 54 704.4 Td (Complete Technology / Stack List) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 682 Td (Front end -> UI -> Business logic -> Data layer -> Express API -> Supabase -> Deployment) Tj ET
+BT /F1 9 Tf 0.45 0.45 0.45 rg 54 668 Td (Generated: December 1, 2026) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 655.4 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 633.4 Td (This document lists every technology, file, screen, workflow, browser API, storage key,) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 619.4 Td (endpoint, asset, environment setting and deployment item used by the project. No secret keys are) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 605.4 Td (included.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 591.4 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 569.4 Td (1. Overall stack) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 551.1999999999999 Td () Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 535.1999999999999 Td (Front end ........................ Plain HTML5, CSS3, Vanilla JavaScript) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 521.9 Td (UI ............................... CSS theme, responsive layout, inline SVG icons, PNG/SVG artwork) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 508.59999999999997 Td (Business logic ................... src/business/business.js) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 495.29999999999995 Td (Data / integration ............... src/data/data.js) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 481.99999999999994 Td (Backend .......................... Node.js, Express 5) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 468.69999999999993 Td (Database ......................... Supabase PostgreSQL, JSONB workspace table) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 455.3999999999999 Td (Hosting .......................... Render free Web Service) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 442.0999999999999 Td (Testing .......................... Node built-in node:test and node:assert) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 428.7999999999999 Td (API style ........................ REST JSON over /api) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 415.4999999999999 Td (Real-time ........................ 3-second polling, not WebSockets) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 402.1999999999999 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 380.1999999999999 Td (Direct npm dependencies) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 361.9999999999999 Td () Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 345.9999999999999 Td (express               ^5.1.0) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 333.39999999999986 Td (@supabase/supabase-js ^2.120.0) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 320.79999999999984 Td (Runtime requirement: Node.js >= 18) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 306.79999999999984 Td (Express brings transitive helpers such as body-parser, accepts, encodeurl, etag and) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 292.79999999999984 Td (finalhandler; only express and @supabase/supabase-js are declared directly.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 278.79999999999984 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 256.79999999999984 Td (2. Front-end files) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 238.59999999999985 Td () Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 222.59999999999985 Td (index.html ....................... Page shell, script order, Google Fonts Inter, cache-busters) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 209.29999999999984 Td (styles.css ....................... Purple/lavender theme, cards, modals, responsive layout, mascot CSS) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 195.99999999999983 Td (src/data/data.js ................. API client, offline cache, browser storage, polling, CSV, PDF) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 182.69999999999982 Td (src/business/business.js ......... State shape, migrations, role rules, use cases, demo data, reports) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 169.3999999999998 Td (src/presentation/presentation.j .. Screens, cards, forms, modals, receipts, inventory audit UI) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 156.0999999999998 Td (src/app.js ....................... Event wiring, boot, render orchestration) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 142.79999999999978 Td (src/presentation/mascot.js ....... Login mascot peekaboo animation) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 129.49999999999977 Td (hero-logo.js ..................... Hero banner logo/art per dashboard page) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 278 30 Td (Page 1 of 6) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 4316 >>
+stream
+BT /F1 8 Tf 0.45 0.45 0.45 rg 54 758 Td (PharmaAnalytics - Complete Stack List) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 738 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 716 Td (3. UI screens) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 697.8 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 681.8 Td (Workspace choice; first-time setup; login; Owner/Admin overview; Point of sale; Inventory;) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 667.8 Td (Removal requests; Sales records; Daily sales; Receipts; Accounts.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 653.8 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 631.8 Td (UI components) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 613.5999999999999 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 597.5999999999999 Td (- Sidebar navigation and top action bar) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 583.5999999999999 Td (- Hero banners with per-page art) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 569.5999999999999 Td (- Stat cards, product cards, sale/cart card, request cards and tables) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 555.5999999999999 Td (- Filter chips, tabs, search inputs and empty states) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 541.5999999999999 Td (- Toast messages and styled confirmation dialog) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 527.5999999999999 Td (- Modal forms: add medicine, adjust/request stock, request removal) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 513.5999999999999 Td (- Account, password and receipt-sharing modals) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 499.5999999999999 Td (- Sale receipt and delivery receipt views) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 485.5999999999999 Td (- Stock adjustment log with actor, role, email, note and units) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 471.5999999999999 Td (- Login mascot animation) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 457.5999999999999 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 435.5999999999999 Td (4. UI workflows) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 417.3999999999999 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 401.3999999999999 Td (- Sign in / sign out and switch between My data and Demo data) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 387.3999999999999 Td (- Complete sale and change cart quantities with minus/plus buttons) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 373.3999999999999 Td (- Request stock, adjust stock and delete/remove stock by negative adjustment) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 359.3999999999999 Td (- Request new medicine and approve/reject medicine requests) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 345.3999999999999 Td (- Approve/reject stock requests and removal requests) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 331.3999999999999 Td (- Add/remove accounts and change passwords) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 317.3999999999999 Td (- Share, view, download and print receipts) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 303.3999999999999 Td (- Export CSV and view sales/analytics reports) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 289.3999999999999 Td (- Submit daily sales) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 275.3999999999999 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 253.39999999999992 Td (5. Roles used) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 235.19999999999993 Td () Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 219.19999999999993 Td (creator .......................... Owner - full access, account management, receipt sharing) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 205.89999999999992 Td (admin ............................ Admin - inventory, stock adjustments, approvals) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 192.5999999999999 Td (staff ............................ Staff - POS sales, stock/removal/product requests, daily sales) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 179.2999999999999 Td (Permissions are still browser-side. No Supabase Auth is used.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 165.2999999999999 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 143.2999999999999 Td (6. Browser APIs used) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 125.0999999999999 Td () Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 109.0999999999999 Td (fetch\(\) .......................... Calling the Express /api endpoints) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 95.7999999999999 Td (AbortController .................. 3-second API timeout) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 82.4999999999999 Td (localStorage ..................... Offline workspace cache and per-browser signed-in user) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 69.1999999999999 Td (sessionStorage ................... Fallback if localStorage is blocked) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 278 30 Td (Page 2 of 6) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 4426 >>
+stream
+BT /F1 8 Tf 0.45 0.45 0.45 rg 54 758 Td (PharmaAnalytics - Complete Stack List) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 738 Td (IndexedDB ........................ One-time legacy migration only) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 724.7 Td (setInterval\(\) .................... 3-second Supabase polling) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 711.4000000000001 Td (visibilitychange ................. Poll immediately when tab becomes visible) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 698.1000000000001 Td (MutationObserver ................. Mascot and hero-art re-attachment) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 684.8000000000002 Td (requestAnimationFrame\(\) .......... Scroll restoration after re-render) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 671.5000000000002 Td (matchMedia\(\) ..................... Reduced-motion detection for mascot) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 658.2000000000003 Td (FileReader ....................... Reading uploaded medicine images) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 644.9000000000003 Td (Blob ............................. CSV and PDF downloads) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 631.6000000000004 Td (URL.createObjectURL\(\) ............ Image preview and downloads) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 618.3000000000004 Td (window.print\(\) ................... Printing receipts) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 605.0000000000005 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 583.0000000000005 Td (7. Browser storage keys) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 564.8000000000004 Td () Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 548.8000000000004 Td (pharma_state ..................... My data workspace cache) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 535.5000000000005 Td (pharma_user ...................... Signed-in user for My data, per browser) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 522.2000000000005 Td (pharma_demo_state ................ Demo data workspace cache) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 508.9000000000005 Td (pharma_demo_user ................. Signed-in user for Demo data, per browser) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 495.6000000000005 Td (pharma_sync_needed ............... Pending offline upload flag) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 482.30000000000047 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 460.30000000000047 Td (8. Shared state collections) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 442.1000000000005 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 426.1000000000005 Td (Stored inside the Supabase state JSONB snapshot:) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 412.1000000000005 Td (- accounts, products, sales, requests) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 398.1000000000005 Td (- stockRequests, productRequests, dailySales) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 384.1000000000005 Td (- stockLogs - permanent stock adjustment/deletion audit trail) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 370.1000000000005 Td (- deliveries, shares, counters) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 356.1000000000005 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 334.1000000000005 Td (9. Backend files) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 315.9000000000005 Td () Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 299.9000000000005 Td (server/server.js ................. Node process entry, graceful shutdown) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 286.6000000000005 Td (server/app.js .................... Express app, middleware, static files, error handler) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 273.30000000000047 Td (server/config.js ................. Reads .env / environment variables) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 260.00000000000045 Td (server/api.js .................... REST routes) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 246.70000000000044 Td (server/db.js ..................... Direct Supabase queries and audit preservation) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 233.40000000000043 Td (server/reports.js ................ Sales and analytics report helpers) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 220.10000000000042 Td (server/check.js .................. Verifies Supabase connection/table) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 206.8000000000004 Td (server/migrate.js ................ Migrates old JSON file into Supabase) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 193.5000000000004 Td (server/merge-devices.js .......... Merges legacy device workspaces into shared mine) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 180.2000000000004 Td (server/tests/database.test.js .... Supabase-layer tests with fake client) Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 166.90000000000038 Td (server/tests/api.test.js ......... Route-level API tests) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 278 30 Td (Page 3 of 6) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 3978 >>
+stream
+BT /F1 8 Tf 0.45 0.45 0.45 rg 54 758 Td (PharmaAnalytics - Complete Stack List) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 738 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 716 Td (10. API endpoints) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 697.8 Td () Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 681.8 Td (GET    /api/health) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 669.1999999999999 Td (GET    /api/workspaces) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 656.5999999999999 Td (GET    /api/workspaces/:name/state) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 643.9999999999999 Td (PUT    /api/workspaces/:name/state) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 631.3999999999999 Td (GET    /api/workspaces/:name/meta) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 618.7999999999998 Td (GET    /api/workspaces/:name/collections/:name) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 606.1999999999998 Td (GET    /api/workspaces/:name/reports/sales) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 593.5999999999998 Td (GET    /api/workspaces/:name/reports/analytics) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 580.9999999999998 Td (GET    /api/workspaces/:name/session) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 568.3999999999997 Td (PUT    /api/workspaces/:name/session) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 555.7999999999997 Td (DELETE /api/workspaces/:name/session) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 543.1999999999997 Td (DELETE /api/workspaces/:name?confirm=yes) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 530.5999999999997 Td (Collections exposed by the API: accounts, products, sales, requests, stock-requests,) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 516.5999999999997 Td (product-requests, daily-sales, stock-adjustments, deliveries, shares.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 502.5999999999997 Td (API version reported by /api/health: 3.0.0.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 488.5999999999997 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 466.5999999999997 Td (11. Backend middleware / security) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 448.3999999999997 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 432.3999999999997 Td (- express.json\({limit: "10mb"}\)) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 418.3999999999997 Td (- API request logging with method, URL, status and duration) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 404.3999999999997 Td (- X-Content-Type-Options: nosniff) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 390.3999999999997 Td (- Referrer-Policy: same-origin) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 376.3999999999997 Td (- app.disable\("x-powered-by"\)) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 362.3999999999997 Td (- Static-file protection for /server, /supabase, /node_modules, /.env, package.json, README.md) Tj ET
+BT /F1 10 Tf 0 0 0 rg 66 348.3999999999997 Td (and API.md) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 334.3999999999997 Td (- SPA fallback to index.html) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 320.3999999999997 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 298.3999999999997 Td (12. Supabase database) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 280.1999999999997 Td () Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 264.1999999999997 Td (public.workspaces \() Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 251.5999999999997 Td (  name text primary key,) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 238.99999999999972 Td (  state jsonb,) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 226.39999999999972 Td (  session jsonb,) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 213.79999999999973 Td (  state_updated_at text,) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 201.19999999999973 Td (  session_updated_at text) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 188.59999999999974 Td (\)) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 175.99999999999974 Td (Workspaces: mine is the real shared workspace; demo is the shared showcase; mine:<device-id> is) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 161.99999999999974 Td (legacy migration only.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 147.99999999999974 Td (Supabase features: PostgreSQL, JSONB state storage, RLS enabled, service_role key on server, no) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 133.99999999999974 Td (Supabase Auth, no browser-side Supabase key.) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 278 30 Td (Page 4 of 6) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 3908 >>
+stream
+BT /F1 8 Tf 0.45 0.45 0.45 rg 54 758 Td (PharmaAnalytics - Complete Stack List) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 738 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 716 Td (13. Environment / configuration) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 697.8 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 681.8 Td (Files: .env.example, .env, server/config.js) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 667.8 Td (SUPABASE_URL) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 655.1999999999999 Td (SUPABASE_SERVICE_ROLE_KEY) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 642.5999999999999 Td (PORT) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 629.9999999999999 Td (HOST) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 617.3999999999999 Td (Render variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, NODE_ENV=production.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 603.3999999999999 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 581.3999999999999 Td (14. Deployment) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 563.1999999999998 Td () Tj ET
+BT /F1 9.5 Tf 0 0 0 rg 54 547.1999999999998 Td (Platform ......................... Render Web Service, free plan) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 533.8999999999999 Td (runtime: node) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 521.2999999999998 Td (plan: free) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 508.6999999999998 Td (buildCommand: npm ci) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 496.0999999999998 Td (startCommand: npm start) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 483.4999999999998 Td (healthCheckPath: /api/health) Tj ET
+BT /F1 9 Tf 0.2 0.2 0.2 rg 66 470.89999999999975 Td (autoDeployTrigger: commit) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 458.2999999999997 Td (Live service previously verified: https://pharmaanalytics.onrender.com) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 444.2999999999997 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 422.2999999999997 Td (15. Assets used) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 404.09999999999974 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 388.09999999999974 Td (Images: logo.png, pharma-banner-logo.png, verify-icon.png, Peeking.png, Waving.png, Smirk.png,) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 374.09999999999974 Td (CloseEyes.png.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 360.09999999999974 Td (Hero icons: assets/hero-icons/inventory.png, removals.png, sales.png, daily-sales.png,) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 346.09999999999974 Td (receipts.png, receipts-logo.png, accounts.png.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 332.09999999999974 Td (Medicine SVGs: generic.svg, paracetamol.svg, amoxicillin.svg, vitamin-c.svg, ibuprofen.svg,) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 318.09999999999974 Td (cough-syrup.svg, loratadine.svg.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 304.09999999999974 Td (Font: Inter from Google Fonts.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 290.09999999999974 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 268.09999999999974 Td (16. Legacy / unused files present) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 249.89999999999975 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 233.89999999999975 Td (- server/data/pharma.json - old JSON store, only used by migration) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 219.89999999999975 Td (- mascot-dashboard.css - not linked by index.html) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 205.89999999999975 Td (- assets/inventory.png, sales.png, removals.png, receipts.png, daily-sales.png - unused) Tj ET
+BT /F1 10 Tf 0 0 0 rg 66 191.89999999999975 Td (top-level copies) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 177.89999999999975 Td (The active hero images are under assets/hero-icons/.) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 163.89999999999975 Td () Tj ET
+BT /F2 13 Tf 0.15 0.03 0.25 rg 54 141.89999999999975 Td (17. Deliberately not used) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 123.69999999999975 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 107.69999999999975 Td (- No React, Vue or Angular) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 93.69999999999975 Td (- No frontend build tool such as Vite or Webpack) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 79.69999999999975 Td (- No TypeScript) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 278 30 Td (Page 5 of 6) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 624 >>
+stream
+BT /F1 8 Tf 0.45 0.45 0.45 rg 54 758 Td (PharmaAnalytics - Complete Stack List) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 738 Td (- No Supabase Auth) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 724 Td (- No MySQL or separate PostgreSQL adapter) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 710 Td (- No hexagonal architecture) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 696 Td (- No WebSockets) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 682 Td (- No production-grade password security; passwords remain plaintext in JSON) Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 668 Td () Tj ET
+BT /F1 10 Tf 0 0 0 rg 54 644 Td (End of document.) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 278 30 Td (Page 6 of 6) Tj ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Title (PharmaAnalytics Complete Stack List) /Author (OpenCode) /Subject (Front end, UI, backend, database and deployment) /CreationDate (D:20261201000000Z) >>
+endobj
+17 0 obj
+<< /Type /Catalog /Pages 3 0 R >>
+endobj
+xref
+0 18
+0000000000 65535 f 
+0000000015 00000 n 
+0000000112 00000 n 
+0000000214 00000 n 
+0000000304 00000 n 
+0000004601 00000 n 
+0000004737 00000 n 
+0000009105 00000 n 
+0000009241 00000 n 
+0000013719 00000 n 
+0000013855 00000 n 
+0000017886 00000 n 
+0000018024 00000 n 
+0000021985 00000 n 
+0000022123 00000 n 
+0000022799 00000 n 
+0000022937 00000 n 
+0000023116 00000 n 
+trailer
+<< /Size 18 /Root 17 0 R /Info 16 0 R >>
+startxref
+23166
+%%EOF
